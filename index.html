@@ -118,7 +118,7 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=22;
+const VERSION=23;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -476,7 +476,7 @@ songs(){
     if(s.length>max)list.append(h('div',{class:'row'},btn(T('Afficher plus (')+(s.length-max)+')',()=>{view.max=max+60;fill()})));
     if(ready&&!s.length)list.append(h('p',{class:'dim'},q.value||view.key?T('Aucun chant trouvé.'):T('Ton carnet est vide. Touche « Nouveau » pour écrire ou coller ton premier chant.')),q.value||view.key?'':btn(T('Ajouter un chant d’exemple'),async()=>{if(await put(newId(),{type:'song',title:'Lève les yeux (exemple)',key:'G',bpm:'72',body:'Couplet 1:\n[G]Quand la nu[D]it descend,\n[Em]je lève les [C]yeux\n\nRefrain:\n[C]Tu restes fi[G]dèle,\n[D]hier et aujourd’[Em]hui'}))render()}))};
   q.oninput=fill;fill();
-  return[...head(T('Chants'),menu,btn(T('Nouveau'),()=>go({n:'edit'}),'main')),imagePicker(),q,ks,all('song').length?h('p',{class:'dim'},T('Glisse une ligne vers la gauche pour la supprimer.')):null,loading(),list]},
+  return[...head(T('Chants'),menu,btn(T('Nouveau'),()=>go({n:'edit'}),'main')),q,ks,all('song').length?h('p',{class:'dim'},T('Glisse une ligne vers la gauche pour la supprimer.')):null,loading(),list]},
 song(){
   const s=items[view.id];if(!s)return screens.songs();
   const set=view.set&&items[view.set],ids=set?set.songs.filter(i=>items[i]):[],i=ids.indexOf(view.id);
