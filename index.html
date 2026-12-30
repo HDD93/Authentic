@@ -109,6 +109,16 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 .menu .brand{font-size:34px}
 .brand.login{font-size:48px;margin:12vh 0 24px}
 #intro .brand{margin:0;font-size:min(72px,19vw);transform-origin:0 0;transition:transform .7s cubic-bezier(.32,.72,0,1)}
+/* la vague : au toucher d'un onglet et pendant les chargements */
+.menu button{position:relative}
+.menu button.go{background:none!important;color:var(--fg)!important;border-bottom-color:transparent!important}
+.menu button.go::after,.load::after,#reading:not(:empty)::after,#toast.wait::after{content:'';display:block;height:14px;background:var(--chord);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='14'%3E%3Cpath d='M0 7Q10 1 20 7T40 7' fill='none' stroke='black' stroke-width='3'/%3E%3C/svg%3E") 0 0/40px 14px repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='14'%3E%3Cpath d='M0 7Q10 1 20 7T40 7' fill='none' stroke='black' stroke-width='3'/%3E%3C/svg%3E") 0 0/40px 14px repeat-x;animation:wave .7s linear infinite}
+.menu button.go::after{position:absolute;left:0;right:0;bottom:-9px;animation:wave .28s linear infinite,swell .42s ease-out both}
+.load::after,#reading:not(:empty)::after{width:120px;margin-top:8px}
+#toast.wait::after{background:var(--bg);margin-top:4px}
+@keyframes wave{to{-webkit-mask-position:40px 0;mask-position:40px 0}}
+@keyframes swell{from{transform:scaleY(.2)}45%{transform:scaleY(1.3)}to{transform:scaleY(.7)}}
+@media (prefers-reduced-motion:reduce){.load::after,#reading::after,#toast::after{animation:none!important}}
 </style>
 </head><body>
 <div id="app"></div>
@@ -117,7 +127,7 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=25;
+const VERSION=26;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -337,7 +347,7 @@ const lang=()=>{try{return JSON.parse(localStorage.getItem('lang'))||'fr'}catch{
 const T=s=>lang()==='en'?(EN[s]??s):s;
 function h(tag,a,...kids){const e=document.createElement(tag);for(const k in a||{}){const v=a[k];if(k.startsWith('on'))e[k]=v;else if(k==='class')e.className=v;else if(k==='value')e.value=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!=null&&x!==false));return e}
 const btn=(t,f,c)=>h('button',{type:'button',onclick:f,class:c||''},t);
-let tm;function toast(t){$toast.textContent=t;$toast.hidden=false;clearTimeout(tm);tm=setTimeout(()=>$toast.hidden=true,3500)}
+let tm;function toast(t,wait){$toast.classList.toggle('wait',!!wait);$toast.textContent=t;$toast.hidden=false;clearTimeout(tm);tm=setTimeout(()=>$toast.hidden=true,3500)}
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
 
 /* stockage sur l'appareil */
@@ -455,7 +465,13 @@ const item=(label,side,f,...x)=>h('div',{class:'item'},h('button',{type:'button'
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]|\[[^\]]*\]/g,'').replace(/’/g,"'").toLowerCase();
 const cache=new WeakMap();
 function find(q){const n=norm(q);return Object.entries(items).filter(([,v])=>{if(v.type!=='song')return false;let t=cache.get(v);if(!t)cache.set(v,t=norm(v.title+' '+(v.author||'')+' '+v.body));return t.includes(n)}).map(([id,v])=>({id,...v})).sort((a,b)=>a.title.localeCompare(b.title,'fr'))}
-const loading=()=>ready?null:h('p',{class:'dim'},T('Chargement de tes chants…'));
+/* l'onglet touché ondule, puis la page s'ouvre */
+function tap(b,n){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return go({n});
+  if(document.querySelector('.menu button.go'))return;
+  b.classList.add('go');setTimeout(()=>{if(b.isConnected){b.classList.remove('go');go({n})}},380)
+}
+const loading=()=>ready?null:h('p',{class:'dim load'},T('Chargement de tes chants…'));
 
 function picker(d,re){
   const box=h('div'),q=h('input',{type:'search',placeholder:T('Chercher un chant'),'aria-label':T('Chercher un chant'),value:view.q||''});
@@ -463,7 +479,7 @@ function picker(d,re){
   q.oninput=fill;fill();return[q,box]
 }
 const screens={
-menu:()=>h('div',{class:'menu'},brand(''),[[T('Chants'),'songs'],[T('Setlists'),'sets'],[T('Réglages'),'conf']].map(([t,n])=>{const b=btn('',()=>go({n}));b.setAttribute('aria-label',t);b.innerHTML='<svg viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true"><text x="0" y="40" font-size="40" textLength="100" lengthAdjust="spacingAndGlyphs">'+t.toUpperCase()+'</text></svg>';return b})),
+menu:()=>h('div',{class:'menu'},brand(''),[[T('Chants'),'songs'],[T('Setlists'),'sets'],[T('Réglages'),'conf']].map(([t,n])=>{const b=btn('',()=>tap(b,n));b.setAttribute('aria-label',t);b.innerHTML='<svg viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true"><text x="0" y="40" font-size="40" textLength="100" lengthAdjust="spacingAndGlyphs">'+t.toUpperCase()+'</text></svg>';return b})),
 songs(){
   const list=h('div'),q=h('input',{type:'search',placeholder:T('Titre ou paroles'),'aria-label':T('Chercher'),value:view.q||''});
   const fr=ls.get('fr',false),count={};for(const x of all('song')){const k=keyOf(x.key);if(k)count[k]=(count[k]||0)+1}
@@ -710,7 +726,7 @@ function swipeRow(row,actions){
 async function update(){
   const no=()=>toast(T('Pas de connexion internet. Réessaie plus tard.'));
   if(!navigator.onLine)return no();
-  toast(T('Recherche de la dernière version…'));
+  toast(T('Recherche de la dernière version…'),true);
   try{
     const r=await Promise.all(['./','index.html'].map(u=>fetch(u,{cache:'reload'})));if(r.some(x=>!x.ok))return no();
     await (await navigator.serviceWorker?.getRegistration())?.update().catch(()=>{});
