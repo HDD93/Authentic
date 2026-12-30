@@ -102,6 +102,7 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 .brand{display:flex;flex-direction:column;align-items:center;width:max-content;line-height:1}
 .brand .letters{display:flex;white-space:nowrap;padding-right:.08em}
 .brand b{font:inherit;white-space:nowrap}
+.brand em{font:inherit;color:var(--chord)}
 .brand .word{display:block}
 .brand .wv{display:block;width:0;min-width:100%;height:.24em;margin-top:.1em;color:var(--chord);font-style:normal}
 .brand .wv svg{display:block;width:100%;height:100%}
@@ -116,7 +117,7 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=24;
+const VERSION=25;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -930,7 +931,7 @@ function waveD(w,phase){let d='';for(let i=0;i<=40;i++){const t=i/40;d+=(i?'L':'
 function brand(cls,word){
   const wave=h('i',{class:'wv'}),w=word?190:56;
   wave.innerHTML='<svg viewBox="0 0 '+w+' 16"><path d="'+waveD(w,0)+'" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  return h('div',{class:'brand '+cls,role:'img','aria-label':'Flow'},h('div',{class:'letters'},h('b',null,'F'),word),wave)
+  return h('div',{class:'brand '+cls,role:'img','aria-label':'Flow.'},h('div',{class:'letters'},h('b',null,'F'),word,h('em',null,'.')),wave)
 }
 /* ouverture : FLOW apparaît, la vague ondule, le mot se resserre en F et rejoint le coin de l'accueil */
 async function intro(){
