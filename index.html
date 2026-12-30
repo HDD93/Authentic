@@ -165,7 +165,7 @@ body.beating #app{margin-top:28px}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=41;
+const VERSION=42;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -848,11 +848,14 @@ async function sendCode(s){
   if(navigator.share){try{await navigator.share({text});return}catch(e){if(e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(text);toast(T('Message copié. Colle-le dans ton groupe.'))}catch(e){toast(T('Code : ')+showCode(s.partage.code))}
 }
+async function copyCode(code){
+  try{await navigator.clipboard.writeText(showCode(code));toast(T('Code copié.'))}catch(e){toast(T('Code : ')+showCode(code))}
+}
 function teamPanel(s){
   if(member(s))return[];
   const code=s.partage?.code;
   return[h('div',{class:'sec'},T('Partager avec l’équipe')),
-    code?[h('div',{class:'code'},showCode(code)),h('div',{class:'row'},btn(T('Envoyer le code'),()=>sendCode(s),'main'),btn(T('Mettre à jour'),()=>publish(view.id))),h('p',{class:'dim'},T('Après un changement, touche « Mettre à jour ». L’équipe reçoit la nouvelle version.'))]
+    code?[h('div',{class:'code'},showCode(code)),h('div',{class:'row'},btn(T('Envoyer le code'),()=>sendCode(s),'main'),btn(T('Copier le code'),()=>copyCode(code)),btn(T('Mettre à jour'),()=>publish(view.id))),h('p',{class:'dim'},T('Après un changement, touche « Mettre à jour ». L’équipe reçoit la nouvelle version.'))]
       :[h('div',{class:'row'},btn(T('Créer un code'),()=>publish(view.id),'main')),h('p',{class:'dim'},T('L’équipe tape ce code et reçoit les chants avec tes tonalités. Ne partage que des paroles que tu as le droit de partager.'))]]
 }
 function joinPanel(){
@@ -866,7 +869,7 @@ Object.assign(EN,{
 'Ajoute d’abord des chants à la setlist.':'Add songs to the setlist first.','Setlist trop lourde pour être partagée.':'This setlist is too large to share.','Envoi à l’équipe…':'Sending to the team…','C’est à jour pour l’équipe.':'The team is up to date.',
 'Le code a 8 caractères.':'The code has 8 characters.','C’est ta propre setlist.':'This is your own setlist.','Aucune setlist avec ce code.':'No setlist with this code.','Setlist mise à jour.':'Setlist updated.','Cette setlist est illisible.':'This setlist cannot be read.',
 'Setlist Flow. « ':'Flow. setlist “',' » : dans Flow., ouvre Setlists et entre le code ':'”: in Flow., open Setlists and enter the code ','Message copié. Colle-le dans ton groupe.':'Message copied. Paste it in your group.','Code : ':'Code: ',
-'Partager avec l’équipe':'Share with the team','Envoyer le code':'Send the code','Mettre à jour':'Update','Créer un code':'Create a code',
+'Partager avec l’équipe':'Share with the team','Envoyer le code':'Send the code','Copier le code':'Copy the code','Code copié.':'Code copied.','Mettre à jour':'Update','Créer un code':'Create a code',
 'Après un changement, touche « Mettre à jour ». L’équipe reçoit la nouvelle version.':'After a change, tap “Update”. The team gets the new version.',
 'L’équipe tape ce code et reçoit les chants avec tes tonalités. Ne partage que des paroles que tu as le droit de partager.':'Your team types this code and gets the songs in your keys. Only share lyrics you have the right to share.',
 'Rejoindre une setlist avec un code':'Join a setlist with a code','Rejoindre':'Join','Actualiser':'Refresh','Setlist d’équipe · code ':'Team setlist · code ','Envoyer en fichier':'Send as a file',
