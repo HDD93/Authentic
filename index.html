@@ -75,7 +75,7 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 /* tablette */
 @media (min-width:700px) and (min-height:600px){#app{max-width:880px}.brand{font-size:30px}.menu svg{max-height:260px}.item>button:first-child{font-size:28px;padding:16px 0}.bar button,.top button{font-size:20px;min-height:52px}}
 @media (max-width:520px){.bar{gap:2px;flex-wrap:wrap;padding-left:6px;padding-right:6px}.bar button{padding:8px 5px;font-size:15px;min-width:40px}}
-.item>.grip{border:0;min-width:44px;align-self:stretch;touch-action:none;cursor:grab;font-size:24px;-webkit-user-select:none;user-select:none}
+.item>.grip{order:-1;border:0;min-width:44px;align-self:stretch;touch-action:none;cursor:grab;font-size:24px;-webkit-user-select:none;user-select:none}
 .item.drag{background:var(--field);outline:2px solid var(--chord)}
 </style>
 </head><body>
@@ -548,7 +548,7 @@ function setRows(s){
   box.append(...ids.map((i,n)=>{
     const grip=h('button',{type:'button',class:'grip','aria-label':T('Déplacer')+' '+items[i].title},'≡');
     const row=item((n+1)+'. '+items[i].title,items[i].key,()=>go({n:'song',id:i,set:view.id,t:0}));
-    row.dataset.id=i;row.prepend(grip);
+    row.dataset.id=i;row.append(grip);
     /* on déplace les voisines, pas la ligne tenue, pour ne pas perdre le doigt */
     const up=()=>row.previousElementSibling&&(row.after(row.previousElementSibling),true),down=()=>row.nextElementSibling&&(row.before(row.nextElementSibling),true);
     grip.onpointerdown=e=>{
