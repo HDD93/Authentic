@@ -126,6 +126,8 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;min-height:46px;text-align:left}
 input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.4em}
 .item .dim.plus{font:400 30px/1 'Atkinson Hyperlegible',sans-serif}
+.steps{padding-left:22px;line-height:1.6}
+.steps li{margin-bottom:8px}
 /* sur scène */
 .tools{margin:8px 0}
 .tools button,.tools button.main{background:none;color:var(--fg);border-bottom-color:var(--line);font-size:15px;min-height:38px}
@@ -148,7 +150,7 @@ body.beating #app{margin-top:28px}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=30;
+const VERSION=31;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -1188,10 +1190,31 @@ function space(){document.querySelectorAll('.sheet .ln').forEach(l=>{const cs=[.
 let gate=!ls.get('in',false);
 const enterApp=()=>{gate=false;ls.set('in',true)};
 screens.login=()=>[brand('login',h('b',{class:'word'},'LOW')),account().slice(1),
-  h('div',{class:'row'},btn(T('Continuer sans compte'),()=>{enterApp();render()})),
-  h('p',{class:'dim'},T('Sans compte, tes chants restent sur cet appareil. Tu pourras te connecter plus tard dans Réglages.')),
+  /* sur téléphone ou tablette dans le navigateur, le compte est obligatoire */
+  mobileWeb()?null:[h('div',{class:'row'},btn(T('Continuer sans compte'),()=>{enterApp();render()})),
+  h('p',{class:'dim'},T('Sans compte, tes chants restent sur cet appareil. Tu pourras te connecter plus tard dans Réglages.'))],
   h('div',{class:'row'},[['Français','fr'],['English','en']].map(([t,v])=>btn(t,()=>{ls.set('lang',v);document.documentElement.lang=v;render()},lang()===v?'main':'')))];
-function render(){$app.replaceChildren(...[screens[gate?'login':view.n]()].flat(Infinity).filter(Boolean));space();awake();live()}
+/* sur téléphone ou tablette, une fois connecté, on passe par l'installation avant d'utiliser l'app */
+const iOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const mobileWeb=()=>(iOS()||/Android/.test(navigator.userAgent))&&!navigator.standalone&&!['standalone','fullscreen','minimal-ui'].some(m=>matchMedia('(display-mode: '+m+')').matches);
+let prompter=null,installed=false;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompter=e;if(!gate&&mobileWeb())render()});
+addEventListener('appinstalled',()=>{prompter=null;installed=true;render()});
+screens.install=()=>{
+  const steps=iOS()?['Ouvre ce site dans Safari.','Touche le bouton Partager (le carré avec une flèche). S’il n’est pas visible, touche d’abord « … ».','Choisis « Sur l’écran d’accueil ».','Touche « Ajouter ».']
+    :['Ouvre ce site dans Chrome.','Touche le menu ⋮ en haut à droite.','Choisis « Ajouter à l’écran d’accueil » ou « Installer l’application ».','Confirme avec « Installer ».'];
+  return[brand('login',h('b',{class:'word'},'LOW')),
+    h('h1',null,T('Dernière étape : installe l’app')),
+    installed?h('p',{},T('C’est installé. Ferme cette page et ouvre Flow. avec son icône.')):[
+      h('p',{},T('Ton compte est prêt. Pour utiliser Flow., ajoute-la à ton écran d’accueil.')),
+      prompter?h('div',{class:'row'},btn(T('Installer Flow.'),async()=>{const p=prompter;prompter=null;p.prompt();try{await p.userChoice}catch(e){}render()},'main')):null,
+      h('ol',{class:'steps'},steps.map(x=>h('li',null,T(x)))),
+      h('p',{},T('Ensuite, ouvre Flow. avec son icône et connecte-toi avec le même e-mail et mot de passe.')),
+      h('p',{class:'dim'},T('Lien ouvert depuis WhatsApp ou Messenger ? Copie-le et colle-le d’abord dans Safari ou Chrome.')),
+      h('div',{class:'row'},btn(T('Copier le lien'),async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);toast(T('Lien copié.'))}catch(e){toast(u)}}))]]
+};
+Object.assign(EN,{'Dernière étape : installe l’app':'Last step: install the app','C’est installé. Ferme cette page et ouvre Flow. avec son icône.':'Installed. Close this page and open Flow. from its icon.','Ton compte est prêt. Pour utiliser Flow., ajoute-la à ton écran d’accueil.':'Your account is ready. To use Flow., add it to your home screen.','Installer Flow.':'Install Flow.','Ensuite, ouvre Flow. avec son icône et connecte-toi avec le même e-mail et mot de passe.':'Then open Flow. from its icon and sign in with the same email and password.','Lien ouvert depuis WhatsApp ou Messenger ? Copie-le et colle-le d’abord dans Safari ou Chrome.':'Opened this link from WhatsApp or Messenger? Copy it and paste it into Safari or Chrome first.','Copier le lien':'Copy the link','Lien copié.':'Link copied.'});
+function render(){$app.replaceChildren(...[screens[gate?'login':CPT.s&&mobileWeb()?'install':view.n]()].flat(Infinity).filter(Boolean));space();awake();live()}
 addEventListener('resize',space);document.fonts?.ready.then(space);document.fonts?.addEventListener('loadingdone',space);
 document.documentElement.dataset.mode=ls.get('mode','sombre');
 document.documentElement.style.setProperty('--size',ls.get('size',SIZE0)+'px');
