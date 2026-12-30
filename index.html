@@ -97,6 +97,7 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 .fold .row{margin:8px 0}
 .fold p{margin:8px 0}
 .fold .tuto:last-of-type summary{border-bottom:0}
+.brand.login{display:block;font-size:44px;margin:12vh 0 24px}
 </style>
 </head><body>
 <div id="app"></div>
@@ -105,8 +106,10 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=14;
+const VERSION=15;
 const EN={
+'Continuer sans compte':'Continue without an account',
+'Sans compte, tes chants restent sur cet appareil. Tu pourras te connecter plus tard dans Réglages.':'Without an account, your songs stay on this device. You can sign in later in Settings.',
 'E-mail ou mot de passe incorrect.':'Wrong email or password.',
 'Ce compte existe déjà : touche « Se connecter ».':'This account already exists: tap “Sign in”.',
 'Mot de passe trop court (6 caractères minimum).':'Password too short (at least 6 characters).',
@@ -320,7 +323,7 @@ async function init(){
   mode='appareil';
   try{raw=await dbDo('readonly',st=>st.get('carnet'))||{}}catch(e){toast(T('Stockage indisponible sur ce navigateur.'));return}
   try{CPT={...CPT,...await dbDo('readonly',st=>st.get('sync'))}}catch(e){}
-  expand();ready=true;refresh();navigator.storage?.persist?.();sync();
+  expand();ready=true;if(CPT.s)enterApp();refresh();navigator.storage?.persist?.();sync();
 }
 async function write(id,v){
   const had=id in raw,old=raw[id];raw[id]=v;mark(id);
@@ -701,7 +704,7 @@ async function token(){
   const s=CPT.s;if(!s)throw{code:'out'};
   if(s.until-60000>Date.now())return s.access;
   renewing=renewing||api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:s.refresh})}).then(async j=>{if(CPT.s===s){CPT.s=session(j);await saveSync()}},
-    async e=>{if(e.status===400||e.status===401){if(CPT.s===s){CPT.s=null;await saveSync()}}throw e}).finally(()=>renewing=null);
+    async e=>{if(e.status===400||e.status===401){if(CPT.s===s){CPT.s=null;ls.set('in',false);await saveSync()}}throw e}).finally(()=>renewing=null);
   await renewing;if(!CPT.s)throw{code:'out'};return CPT.s.access
 }
 const why=e=>T({invalid_credentials:'E-mail ou mot de passe incorrect.',user_already_exists:'Ce compte existe déjà : touche « Se connecter ».',weak_password:'Mot de passe trop court (6 caractères minimum).',
@@ -746,7 +749,7 @@ function quiet(){
 }
 async function enter(s){
   if(CPT.owner!==s.uid){if(CPT.owner){raw={};await save(raw);expand()}CPT={...CPT,owner:s.uid,since:'',first:true,dirty:{},at:0}}
-  CPT.s=s;CPT.mail=s.mail;CPT.err='';await saveSync();view.pw='';view.swap=null;render();await sync()
+  enterApp();CPT.s=s;CPT.mail=s.mail;CPT.err='';await saveSync();view.pw='';view.swap=null;render();await sync()
 }
 async function sign(create){
   const mail=(view.mail||'').trim(),password=view.pw||'';
@@ -762,7 +765,7 @@ async function sign(create){
 }
 async function leave(){
   await sync();
-  const t=CPT.s?.access;CPT.s=null;await saveSync();render();
+  const t=CPT.s?.access;CPT.s=null;await saveSync();gate=true;ls.set('in',false);view={n:'menu'};render();
   if(t)api('/auth/v1/logout?scope=local',{method:'POST'},t).catch(()=>{})
 }
 function account(){
@@ -785,7 +788,14 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 setInterval(()=>{if(document.visibilityState==='visible')sync()},60000);
 /* écarte seulement les accords qui se chevaucheraient */
 function space(){document.querySelectorAll('.sheet .ln').forEach(l=>{const cs=[...l.querySelectorAll('.c')].filter(c=>c.textContent);cs.forEach(c=>c.style.marginLeft='');let top=null,right=0;cs.forEach(c=>{const r=c.getBoundingClientRect();let x=r.left;if(top!==null&&Math.abs(r.top-top)<5&&x<right){c.style.marginLeft=(right-x)+'px';x=right}top=r.top;right=x+r.width})})}
-function render(){$app.replaceChildren(...[screens[view.n]()].flat(Infinity).filter(Boolean));space();awake()}
+/* page de connexion à l'ouverture, tant qu'on n'est pas connecté ou qu'on n'a pas choisi de continuer sans compte */
+let gate=!ls.get('in',false);
+const enterApp=()=>{gate=false;ls.set('in',true)};
+screens.login=()=>[h('div',{class:'brand login'},h('span',null,'['),'Authentic',h('span',null,']')),account().slice(1),
+  h('div',{class:'row'},btn(T('Continuer sans compte'),()=>{enterApp();render()})),
+  h('p',{class:'dim'},T('Sans compte, tes chants restent sur cet appareil. Tu pourras te connecter plus tard dans Réglages.')),
+  h('div',{class:'row'},[['Français','fr'],['English','en']].map(([t,v])=>btn(t,()=>{ls.set('lang',v);document.documentElement.lang=v;render()},lang()===v?'main':'')))];
+function render(){$app.replaceChildren(...[screens[gate?'login':view.n]()].flat(Infinity).filter(Boolean));space();awake()}
 addEventListener('resize',space);document.fonts?.ready.then(space);document.fonts?.addEventListener('loadingdone',space);
 document.documentElement.dataset.mode=ls.get('mode','sombre');
 document.documentElement.style.setProperty('--size',ls.get('size',SIZE0)+'px');
