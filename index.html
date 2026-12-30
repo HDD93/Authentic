@@ -167,7 +167,7 @@ body.beating #app{margin-top:28px}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=44;
+const VERSION=45;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -448,6 +448,71 @@ async function importer(text){
   }catch(e){toast(T('Import interrompu après ')+n+T(' éléments. Relance-le.'))}
   busy=false
 }
+/* import depuis OnSong et les autres apps : fichiers .onsong, ChordPro, texte, ou un .zip qui les contient */
+async function unzip(buf){
+  const v=new DataView(buf),u=new Uint8Array(buf);let e=u.length-22;
+  while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error('zip');
+  const out=[];let p=v.getUint32(e+16,true);
+  for(let i=v.getUint16(e+10,true);i>0;i--){
+    const method=v.getUint16(p+10,true),size=v.getUint32(p+20,true),n=v.getUint16(p+28,true),skip=v.getUint16(p+30,true)+v.getUint16(p+32,true),at=v.getUint32(p+42,true),name=new TextDecoder().decode(u.subarray(p+46,p+46+n));
+    p+=46+n+skip;
+    const start=at+30+v.getUint16(at+26,true)+v.getUint16(at+28,true),data=u.subarray(start,start+size);
+    if(name.endsWith('/')||name.startsWith('__MACOSX'))continue;
+    if(method===0)out.push([name,data]);
+    else if(method===8&&window.DecompressionStream)out.push([name,new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())])
+  }
+  return out
+}
+const decode=b=>{try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(e){return new TextDecoder('windows-1252').decode(b)}};
+function chart(text,file){
+  const meta={},lines=[];
+  for(let l of text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n')){
+    const d=l.match(/^\s*\{\s*([a-z_]+)\s*(?::\s*([^}]*))?\}\s*$/i);
+    if(d){const k=d[1].toLowerCase(),x=(d[2]||'').trim();
+      if(k==='title'||k==='t')meta.title=x;else if(k==='artist'||k==='subtitle'||k==='st'||k==='composer')meta.author=meta.author||x;else if(k==='key')meta.key=x;else if(k==='tempo')meta.bpm=x;else if(k==='copyright')meta.copyright=x;
+      else if(k==='comment'||k==='c'||k==='ci'||k==='cb')lines.push(x.replace(/:$/,'')+':');else if(k==='soc'||k==='start_of_chorus')lines.push((x||'Refrain')+':');else if(k==='sob'||k==='start_of_bridge')lines.push((x||'Pont')+':');else if(k==='sov'||k==='start_of_verse')lines.push((x||'Couplet')+':');
+      continue}
+    const m=l.match(/^\s*(title|titre|artist|artiste|key|tonalité|tempo|copyright|capo|time|duration|ccli|flow|book|number|footer|keywords|topic|midi)\s*:\s*(.*)$/i);
+    if(m){const k=m[1].toLowerCase(),x=m[2].trim();if(k==='title'||k==='titre')meta.title=x;else if(k==='artist'||k==='artiste')meta.author=x;else if(k==='key'||k==='tonalité')meta.key=x;else if(k==='tempo')meta.bpm=x;else if(k==='copyright')meta.copyright=x;continue}
+    lines.push(l)
+  }
+  /* format OnSong : le titre puis l'artiste sur les deux premières lignes */
+  const plain=l=>l&&l.trim()&&!l.includes('[')&&!/:\s*$/.test(l)&&secName(l)==null&&!l.trim().split(/\s+/).every(t=>CH.test(t));
+  const blank=()=>{while(lines.length&&!lines[0].trim())lines.shift()};
+  blank();
+  if(!meta.title&&plain(lines[0])){meta.title=lines.shift().trim();if(!meta.author&&plain(lines[0])&&lines.length>1&&!lines[1].trim())meta.author=lines.shift().trim()}
+  blank();
+  const c=clean(lines.join('\n')),title=(meta.title||c.meta.title||file.replace(/^.*\//,'').replace(/\.[^.]+$/,'')).trim();
+  if(!c.body||!title)return null;
+  return{type:'song',title:title.slice(0,200),author:meta.author||c.meta.author||'',key:meta.key||c.meta.key||'',bpm:meta.bpm||c.meta.bpm||'',copyright:meta.copyright||'',body:c.body}
+}
+const hash=s=>{let a=0x811c9dc5,b=5381;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c}return(a>>>0).toString(36)+(b>>>0).toString(36)};
+async function importFiles(files){
+  if(!ready||busy){toast(T('Patiente un instant.'));return}
+  toast(T('Lecture des fichiers…'),true);
+  const found={},have=new Set(all('song').map(x=>x.title+'\n'+x.body));let skipped=0,same=0;
+  const take=async(name,bytes,depth)=>{
+    if(/\.(zip|onsongarchive|backup)$/i.test(name)||(bytes[0]===80&&bytes[1]===75)){
+      if(depth>1){skipped++;return}
+      let list;try{list=await unzip(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength))}catch(e){skipped++;return}
+      for(const[n,b]of list)await take(n,b,depth+1);return}
+    if(!/\.(txt|onsong|pro|cho|chopro|chordpro|crd)$/i.test(name)||bytes.length>200000||bytes.includes(0)){skipped++;return}
+    for(const part of decode(bytes).split(/^\s*\{(?:new_song|ns)\}\s*$/im)){
+      const s=chart(part,name);if(!s)continue;
+      if(have.has(s.title+'\n'+s.body)){same++;continue}
+      have.add(s.title+'\n'+s.body);found['os-'+hash(s.title+'\n'+s.body)]=s}
+  };
+  for(const f of files){
+    if(/\.json$/i.test(f.name)){await importer(await f.text());continue}
+    await take(f.name,new Uint8Array(await f.arrayBuffer()),0)
+  }
+  const n=Object.keys(found).length;
+  if(n){await importer(JSON.stringify(found));render()}
+  else if(same)toast(T('Ces chants sont déjà dans ton carnet.'));
+  else if(skipped)toast(T('Aucun chant lisible. Exporte en ChordPro, OnSong ou texte.'))
+}
+Object.assign(EN,{'Lecture des fichiers…':'Reading the files…','Ces chants sont déjà dans ton carnet.':'These songs are already in your library.','Aucun chant lisible. Exporte en ChordPro, OnSong ou texte.':'No readable song. Export as ChordPro, OnSong or text.','Choisir des fichiers':'Choose files','OnSong, ChordPro, texte, .zip ou sauvegarde Flow. Tu peux en choisir plusieurs.':'OnSong, ChordPro, text, .zip or Flow backup. You can pick several.'});
 const newId=()=>'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const all=t=>Object.entries(items).filter(([,v])=>v.type===t).map(([id,v])=>({id,...v}));
 
@@ -656,14 +721,14 @@ conf(){
   const seg=(label,list)=>h('div',{class:'opt'},h('span',null,label),h('div',{class:'seg',role:'group','aria-label':label},list.map(([t,on,f])=>{const b=btn(t,f,on?'main':'');b.setAttribute('aria-pressed',on);return b})));
   /* les volets ouverts le restent quand l'écran est redessiné */
   const fold=(id,title,...body)=>{const d=h('details',{class:'fold'},h('summary',null,title),h('div',null,body));d.open=!!(view.open||={})[id];d.ontoggle=()=>view.open[id]=d.open;return d};
-  const file=h('input',{id:'file',type:'file',hidden:true,accept:'.json,application/json',onchange:async e=>{const f=e.target.files[0];if(f){await importer(await f.text());e.target.value=''}}});
+  const file=h('input',{id:'file',type:'file',hidden:true,multiple:true,onchange:async e=>{const f=[...e.target.files];if(f.length){await importFiles(f);e.target.value=''}}});
   return[...head(T('Réglages'),menu),
     account(),
     h('div',{class:'sec'},T('Apparence')),h('div',{class:'card'},
       seg(T('Langue'),[['Français','fr'],['English','en']].map(([t,v])=>[t,lang()===v,()=>{ls.set('lang',v);document.documentElement.lang=v;render()}])),
       seg(T('Thème'),[[T('Sombre'),!light,()=>theme('sombre')],[T('Clair'),light,()=>theme('clair')]])),
     h('div',{class:'sec'},T('Mes chants')),h('div',{class:'card'},
-      fold('imp',T('Importer des chants'),file,h('div',{class:'row'},btn(T('Choisir un fichier (.json)'),()=>file.click(),'main'))),
+      fold('imp',T('Importer des chants'),file,h('p',{class:'dim'},T('OnSong, ChordPro, texte, .zip ou sauvegarde Flow. Tu peux en choisir plusieurs.')),h('div',{class:'row'},btn(T('Choisir des fichiers'),()=>file.click(),'main'))),
       fold('save',T('Sauvegarde'),h('p',{class:'dim'},CPT.s?T('Tes chants sont enregistrés sur cet appareil et dans ton compte.'):mode==='appareil'?T('Tes chants sont enregistrés dans ce navigateur. Fais une copie régulièrement.'):T('Tes chants sont enregistrés dans ton compte, visibles de toi seul.')),
         h('div',{class:'row'},btn(T('Exporter'),async()=>{const f=new File([json()],'flow-sauvegarde.json',{type:'application/json'});
       if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}return}
