@@ -100,15 +100,15 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 .menu .brand{align-self:flex-start}
 #intro{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .7s cubic-bezier(.32,.72,0,1)}
 .brand{display:flex;flex-direction:column;align-items:center;width:max-content;line-height:1}
-.brand .letters{display:flex;white-space:nowrap;padding-right:.08em}
+.brand .letters{display:flex;white-space:nowrap;padding:.06em .14em}
 .brand b{font:inherit;white-space:nowrap}
 .brand em{font:inherit;color:var(--chord)}
 .brand .word{display:block}
 .brand .wv{display:block;width:0;min-width:100%;height:.24em;margin-top:.1em;color:var(--chord);font-style:normal}
 .brand .wv svg{display:block;width:100%;height:100%}
-.menu .brand{font-size:34px}
+.menu .brand{font-size:34px;margin-left:-.14em}
 .brand.login{font-size:48px;margin:12vh 0 24px}
-#intro .brand{margin:0;font-size:min(72px,19vw);transform-origin:0 0;transition:transform .7s cubic-bezier(.32,.72,0,1)}
+#intro .brand{margin:0;font-size:min(72px,19vw);transform-origin:0 0;will-change:transform;transition:transform .7s cubic-bezier(.32,.72,0,1)}
 /* la vague : au toucher d'un onglet et pendant les chargements */
 .menu button{position:relative}
 .menu button.go{background:none!important;color:var(--fg)!important;border-bottom-color:transparent!important}
@@ -152,7 +152,7 @@ body.beating #app{margin-top:28px}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=33;
+const VERSION=34;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -1183,7 +1183,9 @@ async function intro(){
     mark.style.transform='translate('+(b.left-a.left)+'px,'+(b.top-a.top)+'px) scale('+b.height/a.height+')'}
   else{mark.style.transition='opacity .6s';mark.style.opacity=0}
   box.style.backgroundColor='transparent';box.style.pointerEvents='none';
-  await wait(720);if(to)to.style.visibility='';box.remove()
+  await wait(720);if(to)to.style.visibility='';box.remove();
+  /* on redessine la page pour effacer toute trace laissée par le mouvement */
+  $app.style.opacity='.99';requestAnimationFrame(()=>requestAnimationFrame(()=>$app.style.opacity=''))
 }
 /* écarte seulement les accords qui se chevaucheraient */
 function space(){document.querySelectorAll('.sheet .ln').forEach(l=>{const cs=[...l.querySelectorAll('.c')].filter(c=>c.textContent);cs.forEach(c=>c.style.marginLeft='');let top=null,right=0;cs.forEach(c=>{const r=c.getBoundingClientRect();let x=r.left;if(top!==null&&Math.abs(r.top-top)<5&&x<right){c.style.marginLeft=(right-x)+'px';x=right}top=r.top;right=x+r.width})})}
