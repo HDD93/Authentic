@@ -131,6 +131,13 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0;min-heigh
 .steps{padding-left:22px;line-height:1.6}
 .steps li{margin-bottom:8px}
 /* sur scène */
+.addto{background:var(--bg);color:var(--fg);border:1px solid var(--line);width:min(480px,calc(100vw - 24px));max-height:82vh;padding:16px;overflow:auto}
+.addto::backdrop{background:rgba(0,0,0,.65)}
+.addto h2{margin:0;font:italic 800 24px Anybody,sans-serif}
+.addto input{width:100%;box-sizing:border-box}
+.addto .choice{display:block;width:100%;text-align:left;font-size:18px;margin:2px 0;border-bottom-color:var(--line)}
+.addto .choice:disabled{opacity:.45}
+.item>.addbtn{border:0;font-size:28px;min-width:44px;padding:0 6px;color:var(--chord)}
 .tools{margin:8px 0}
 .tools button,.tools button.main{background:none;color:var(--fg);border-bottom-color:var(--line);font-size:15px;min-height:38px}
 .tools button.main{border-bottom-color:var(--chord)}
@@ -152,7 +159,7 @@ body.beating #app{margin-top:28px}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=34;
+const VERSION=35;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -512,7 +519,7 @@ songs(){
   const ks=h('select',{'aria-label':T('Filtrer par tonalité'),style:'margin-top:8px',onchange:e=>{view.key=e.target.value;view.max=60;fill()}},h('option',{value:''},T('Toutes les tonalités')),[...MAJ,...MIN].filter(k=>count[k]).map(k=>h('option',{value:k},(fr?french(k):k)+' ('+count[k]+')')));
   ks.value=view.key||'';
   const fill=()=>{if(view.q!==q.value)view.max=60;view.q=q.value;const s=find(q.value).filter(x=>!view.key||keyOf(x.key)===view.key),max=view.max||60;
-    list.replaceChildren(...s.slice(0,max).map(x=>swipeRow(item(x.title,x.key,()=>go({n:'song',id:x.id,t:0})),[[T('Supprimer'),async()=>{if(await del(x.id)){redraw();toast(T('Chant supprimé.'))}},true]])));
+    list.replaceChildren(...s.slice(0,max).map(x=>{const add=btn('+',()=>addTo(x.id),'addbtn');add.setAttribute('aria-label',T('Ajouter à une setlist')+' : '+x.title);return swipeRow(item(x.title,x.key,()=>go({n:'song',id:x.id,t:0}),add),[[T('Supprimer'),async()=>{if(await del(x.id)){redraw();toast(T('Chant supprimé.'))}},true]])}));
     if(s.length>max)list.append(h('div',{class:'row'},btn(T('Afficher plus (')+(s.length-max)+')',()=>{view.max=max+60;fill()})));
     if(ready&&!s.length)list.append(h('p',{class:'dim'},q.value||view.key?T('Aucun chant trouvé.'):T('Ton carnet est vide. Touche « Nouveau » pour écrire ou coller ton premier chant.')),q.value||view.key?'':btn(T('Ajouter un chant d’exemple'),async()=>{if(await put(newId(),{type:'song',title:'Lève les yeux (exemple)',key:'G',bpm:'72',body:'Couplet 1:\n[G]Quand la nu[D]it descend,\n[Em]je lève les [C]yeux\n\nRefrain:\n[C]Tu restes fi[G]dèle,\n[D]hier et aujourd’[Em]hui'}))render()}))};
   q.oninput=fill;fill();
@@ -538,7 +545,7 @@ song(){
   }
   return[...head(s.title,()=>go(set?{n:'set',id:view.set}:{n:'songs'}),s.team?null:btn(T('Modifier'),()=>go({n:'edit',id:view.id}))),
     h('div',{class:'dim'},[s.author,s.key&&T('Ton ')+(fr?french(shift(s.key,view.t)):shift(s.key,view.t)),capo&&'Capo '+capo+(s.key?T(' (formes de ')+(fr?french(shift(s.key,view.t-capo)):shift(s.key,view.t-capo))+')':''),s.bpm&&s.bpm+' bpm',view.t&&T('transposé de ')+(view.t>0?'+':'')+view.t].filter(Boolean).join(' · ')),
-    h('div',{class:'row tools'},toggle(T('Nappe'),!!pad,padToggle),toggle(T('Vague tempo'),ls.get('beat',false),beatToggle),btn(T('Scène'),()=>{view.stage=true;view.keys=view.opts=false;go(view)})),
+    h('div',{class:'row tools'},toggle(T('Nappe'),!!pad,padToggle),toggle(T('Vague tempo'),ls.get('beat',false),beatToggle),btn(T('Scène'),()=>{view.stage=true;view.keys=view.opts=false;go(view)}),s.team?null:btn(T('+ Setlist'),()=>addTo(view.id))),
     h('div',{class:'sheet'+(cols===2?' two':'')+(only?' words':'')},lines(s.body,view.t-capo,null,fmt,view.t-capo?flats(view.t-capo):undefined)),
     h('p',{class:'dim'},s.copyright||''),
     h('div',{class:'bar'},
@@ -661,7 +668,7 @@ function step(d){const set=view.set&&items[view.set];if(!set)return;const ids=se
   if(i<0||i>=ids.length){toast(i<0?T('Premier chant'):T('Dernier chant'));return}go({...view,id:ids[i],t:0})}
 /* glisser le doigt */
 let sx=null,sy=0;
-addEventListener('touchstart',e=>{sx=null;if(view.n!=='song'||e.touches.length!==1||e.target.closest('.bar'))return;sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+addEventListener('touchstart',e=>{sx=null;if(view.n!=='song'||e.touches.length!==1||e.target.closest('.bar,dialog'))return;sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
 addEventListener('touchend',e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;sx=null;if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy))step(dx<0?1:-1)},{passive:true});
 /* pédale Bluetooth : elle envoie des flèches ou Page haut / bas */
 addEventListener('keydown',e=>{if(view.n!=='song'||e.altKey||e.ctrlKey||e.metaKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
@@ -844,6 +851,23 @@ Object.assign(EN,{
 'Rejoindre une setlist avec un code':'Join a setlist with a code','Rejoindre':'Join','Actualiser':'Refresh','Setlist d’équipe · code ':'Team setlist · code ','Envoyer en fichier':'Send as a file',
 'Connecte-toi dans Réglages pour partager avec l’équipe.':'Sign in under Settings to share with your team.','Le partage n’est pas encore activé (script SQL à exécuter).':'Sharing is not enabled yet (SQL script to run).','Pas de connexion. Réessaie.':'No connection. Try again.','Le partage par code demande d’être connecté à Claude.':'Sharing by code requires being signed in to Claude.',
 'La nappe joue un fond doux dans la tonalité du chant.':'The pad plays a soft backing in the song’s key.','La vague bat au tempo du chant.':'The wave pulses at the song’s tempo.','Le mode scène n’affiche que les paroles et les accords.':'Stage mode shows only lyrics and chords.'});
+/* raccourci : ajouter un chant à une setlist, existante ou nouvelle */
+function addTo(id){
+  const s=items[id];if(!s)return;
+  const box=h('dialog',{class:'addto','aria-label':T('Ajouter à une setlist'),onclick:e=>{if(e.target===box)box.close()},onclose:()=>box.remove()});
+  const done=(name,shared)=>{box.close();render0();toast(T('Ajouté à « ')+name+T(' ».')+(shared?' '+T('Touche « Mettre à jour » dans la setlist pour l’équipe.'):''))};
+  const sets=all('set').filter(x=>!x.archived&&!member(x)).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
+  const name=h('input',{placeholder:T('Culte du dimanche'),'aria-label':T('Nom de la nouvelle setlist'),onkeydown:e=>{if(e.key==='Enter')create()}});
+  const create=async()=>{const n=name.value.trim()||T('Culte du dimanche');if(await put(newId(),{type:'set',name:n,date:'',songs:[id]}))done(n)};
+  box.append(h('div',null,
+    h('h2',null,s.title),
+    sets.length?[h('div',{class:'sec'},T('Ajouter à une liste existante')),...sets.map(x=>{const there=x.songs.includes(id),b=btn(x.name+(there?'  ✓':''),async()=>{const{id:sid,...v}=x;if(await put(sid,{...v,songs:[...v.songs,id]}))done(x.name,!!x.partage)},'choice');b.disabled=there;return b})]:null,
+    h('div',{class:'sec'},T('Créer une liste avec ce chant')),name,
+    h('div',{class:'row'},btn(T('Créer'),create,'main'),btn(T('Annuler'),()=>box.close()))
+  ));
+  document.body.append(box);box.showModal()
+}
+Object.assign(EN,{'Ajouter à une setlist':'Add to a setlist','Ajouté à « ':'Added to “',' ».':'”.','Touche « Mettre à jour » dans la setlist pour l’équipe.':'Tap “Update” in the setlist for your team.','Nom de la nouvelle setlist':'Name of the new setlist','Ajouter à une liste existante':'Add to an existing list','Créer une liste avec ce chant':'Create a list with this song','Créer':'Create','+ Setlist':'+ Setlist'});
 /* envoyer et recevoir une setlist */
 function shareSet(id,words){
   const s=items[id],ids=s.songs.filter(i=>items[i]),songs={};
