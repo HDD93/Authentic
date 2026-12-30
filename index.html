@@ -137,9 +137,12 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0;min-heigh
 .addto input{width:100%;box-sizing:border-box}
 .addto .choice{display:block;width:100%;text-align:left;font-size:18px;margin:2px 0;border-bottom-color:var(--line)}
 .addto .choice:disabled{opacity:.45}
-.tools{margin:8px 0}
-.tools button,.tools button.main{background:none;color:var(--fg);border-bottom-color:var(--line);font-size:15px;min-height:38px}
-.tools button.main{border-bottom-color:var(--chord)}
+/* barre épurée : un trait seulement sous ce qui est actif */
+.bar > button{border-bottom-color:transparent}
+.bar > button.main,.bar .stagebar button.main{background:none;color:var(--chord);border-bottom-color:var(--chord)}
+.more{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.more button,.more button.main{background:none;color:var(--fg);border-bottom-color:var(--line);min-height:48px}
+.more button.main{border-bottom-color:var(--chord)}
 .stagehead h1{font-size:24px;margin:2px 0}
 .stagebar button,.stagebar span{opacity:.7}
 .stagebar button.main{background:none;color:var(--fg);opacity:1}
@@ -158,7 +161,7 @@ body.beating #app{margin-top:28px}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=36;
+const VERSION=37;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -544,12 +547,12 @@ song(){
   }
   return[...head(s.title,()=>go(set?{n:'set',id:view.set}:{n:'songs'}),s.team?null:btn(T('Modifier'),()=>go({n:'edit',id:view.id}))),
     h('div',{class:'dim'},[s.author,s.key&&T('Ton ')+(fr?french(shift(s.key,view.t)):shift(s.key,view.t)),capo&&'Capo '+capo+(s.key?T(' (formes de ')+(fr?french(shift(s.key,view.t-capo)):shift(s.key,view.t-capo))+')':''),s.bpm&&s.bpm+' bpm',view.t&&T('transposé de ')+(view.t>0?'+':'')+view.t].filter(Boolean).join(' · ')),
-    h('div',{class:'row tools'},toggle(T('Nappe'),!!pad,padToggle),toggle(T('Vague tempo'),ls.get('beat',false),beatToggle),btn(T('Scène'),()=>{view.stage=true;view.keys=view.opts=false;go(view)}),s.team?null:btn(T('Ajouter à une setlist'),()=>addTo(view.id))),
     h('div',{class:'sheet'+(cols===2?' two':'')+(only?' words':'')},lines(s.body,view.t-capo,null,fmt,view.t-capo?flats(view.t-capo):undefined)),
     h('p',{class:'dim'},s.copyright||''),
     h('div',{class:'bar'},
       view.keys&&h('div',{class:'opts'},h('div',{class:'keys'},keys.map(k=>{const b=btn(name(k.label),()=>{view.t=k.d;re()},(view.t-k.d)%12===0?'main':'');b.setAttribute('aria-pressed',(view.t-k.d)%12===0);return b})),
-        h('div',{class:'dim'},s.key?T('Tonalité d’origine : ')+name(s.key):T('Aucune tonalité notée : repère pris sur le premier accord.'))),
+        h('div',{class:'dim'},s.key?T('Tonalité d’origine : ')+name(s.key):T('Aucune tonalité notée : repère pris sur le premier accord.')),
+        view.t&&!s.team?h('div',{class:'row'},btn(T('Garder cette tonalité'),async()=>{if(await put(view.id,{...s,key:s.key?shift(s.key,view.t):'',body:s.body.replace(/\[([^\]]*)\]/g,(m,c)=>'['+shift(c,view.t,flats(view.t))+']')}))go({...view,t:0})})):null),
       view.opts&&h('div',{class:'opts'},
         choice('size',size,[[T('Normal'),18],[T('Grand'),24],[T('Très grand'),30],[T('Énorme'),38]]),
         choice('cols',cols,[[T('Une page'),1],[T('Double page'),2]]),
@@ -557,12 +560,17 @@ song(){
         choice('fr',fr,[['C D E',false],['Do Ré Mi',true]]),
         choice('easy',easy,[[T('Accords complets'),false],[T('Accords simples'),true]]),
         h('div',{class:'row'},btn(T('Capo −'),()=>setCapo(capo-1)),h('span',{'aria-live':'polite'},capo?T('Case ')+capo:T('Sans capo')),btn(T('Capo +'),()=>setCapo(capo+1)))),
+      view.more&&h('div',{class:'opts'},h('div',{class:'more'},
+        btn(T('Mode scène'),()=>{view.stage=true;view.more=view.keys=view.opts=false;go(view)}),
+        toggle(T('Vague tempo'),ls.get('beat',false),beatToggle),
+        btn(T('Affichage'),()=>{view.more=false;view.opts=true;re()}),
+        s.team?null:btn(T('Ajouter à une setlist'),()=>{view.more=false;re();addTo(view.id)}))),
       set&&btn('←',()=>i>0?move(-1):toast(T('Premier chant'))),
-      btn(T('Tonalité'),()=>{view.keys=!view.keys;view.opts=false;re()},view.keys?'main':''),
-      view.t&&!s.team?btn(T('Garder'),async()=>{if(await put(view.id,{...s,key:s.key?shift(s.key,view.t):'',body:s.body.replace(/\[([^\]]*)\]/g,(m,c)=>'['+shift(c,view.t,flats(view.t))+']')}))go({...view,t:0})}):null,
-      btn(T('Affichage'),()=>{view.opts=!view.opts;view.keys=false;re()},view.opts?'main':''),
-      btn(scrolling?T('Arrêter'):T('Défiler'),()=>{if(scrolling)autoStop();else{view.opts=view.keys=false;re();autoStart()}re()},scrolling?'main':''),
-      scrolling?btn(T('Moins vite'),()=>speed(-4)):null,scrolling?btn(T('Plus vite'),()=>speed(4)):null,
+      scrolling?[btn(T('Moins vite'),()=>speed(-4)),btn(T('Arrêter'),()=>{autoStop();re()},'main'),btn(T('Plus vite'),()=>speed(4))]
+      :[btn(T('Tonalité'),()=>{view.keys=!view.keys;view.opts=view.more=false;re()},view.keys?'main':''),
+        toggle(T('Nappe'),!!pad,padToggle),
+        btn(T('Défiler'),()=>{view.opts=view.keys=view.more=false;re();autoStart();re()}),
+        btn(T('Plus'),()=>{view.more=!(view.more||view.opts);view.opts=view.keys=false;re()},view.more||view.opts?'main':'')],
       set&&btn('→',()=>i<ids.length-1?move(1):toast(T('Dernier chant'))))]},
 edit(){
   const d=view.d||(view.d={type:'song',title:'',key:'',bpm:'',body:'',...items[view.id]}),start=view.start||(view.start=JSON.stringify(d));
@@ -838,7 +846,7 @@ function joinPanel(){
   return[h('label',{for:'code'},T('Rejoindre une setlist avec un code')),h('div',{class:'row',style:'margin-top:4px'},q,btn(T('Rejoindre'),()=>join(q.value)))]
 }
 Object.assign(EN,{
-'Nappe':'Pad','Nappe ':'Pad ','Nappe en ':'Pad in ','Arrêter la nappe':'Stop the pad','Ce navigateur ne peut pas jouer de son.':'This browser cannot play sound.',
+'Plus':'More','Garder cette tonalité':'Keep this key','Nappe':'Pad','Nappe ':'Pad ','Nappe en ':'Pad in ','Arrêter la nappe':'Stop the pad','Ce navigateur ne peut pas jouer de son.':'This browser cannot play sound.',
 'Tempo ':'Tempo ','Vague tempo':'Tempo wave','Scène':'Stage','Mode scène':'Stage mode','Quitter le mode scène':'Leave stage mode',
 'Ajoute le tempo dans « Modifier » pour voir la vague.':'Add the tempo in “Edit” to see the wave.','Touche la vague pour la caler sur le premier temps.':'Tap the wave to sync it to beat one.',
 'Ajoute d’abord des chants à la setlist.':'Add songs to the setlist first.','Setlist trop lourde pour être partagée.':'This setlist is too large to share.','Envoi à l’équipe…':'Sending to the team…','C’est à jour pour l’équipe.':'The team is up to date.',
