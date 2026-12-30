@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
 <style>body{margin:0;padding-top:env(safe-area-inset-top,0px)}[hidden]{display:none!important}</style>
 <title>Authentic.</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:ital,wdth,wght@0,50..150,400..900;1,50..150,400..900&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
@@ -32,8 +33,8 @@ h1{font:italic 900 42px/.95 Anybody,Impact,sans-serif;font-stretch:60%;text-tran
 .menu button{display:block;width:100%;border:0;border-bottom:3px solid var(--fg);padding:10px 0;color:var(--fg)}
 .menu svg{display:block;width:100%;height:22vh;max-height:190px;fill:currentColor;font-family:Anybody,Impact,sans-serif;font-weight:900}
 .menu button:hover,.menu button:focus-visible{background:var(--fg);color:var(--bg);outline:0}
-.brand span{color:var(--fg)}
-.brand{font:italic 900 min(52px,11vw)/1 Anybody,sans-serif;font-stretch:90%;color:var(--chord)}
+.brand span{color:var(--chord)}
+.brand{font:italic 900 min(52px,11vw)/1 Anybody,sans-serif;font-stretch:90%;color:var(--fg)}
 .sec{font:italic 800 17px Anybody,sans-serif;font-stretch:140%;text-transform:uppercase;margin:22px 0 6px}
 .ln{font-size:var(--size);margin:0 0 4px;min-height:1em;display:flex;flex-wrap:wrap;align-items:flex-end}
 .w{display:inline-flex;white-space:pre}
@@ -198,7 +199,7 @@ function picker(d,re){
   q.oninput=fill;fill();return[q,box]
 }
 const screens={
-menu:()=>h('div',{class:'menu'},h('div',{class:'brand'},'Authentic',h('span',null,'.')),[['Chants','songs'],['Setlists','sets'],['Réglages','conf']].map(([t,n])=>{const b=btn('',()=>go({n}));b.setAttribute('aria-label',t);b.innerHTML='<svg viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true"><text x="0" y="40" font-size="40" textLength="100" lengthAdjust="spacingAndGlyphs">'+t.toUpperCase()+'</text></svg>';return b})),
+menu:()=>h('div',{class:'menu'},h('div',{class:'brand'},h('span',null,'['),'Authentic',h('span',null,']')),[['Chants','songs'],['Setlists','sets'],['Réglages','conf']].map(([t,n])=>{const b=btn('',()=>go({n}));b.setAttribute('aria-label',t);b.innerHTML='<svg viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true"><text x="0" y="40" font-size="40" textLength="100" lengthAdjust="spacingAndGlyphs">'+t.toUpperCase()+'</text></svg>';return b})),
 songs(){
   const list=h('div'),q=h('input',{type:'search',placeholder:'Titre ou paroles','aria-label':'Chercher',value:view.q||''});
   const fill=()=>{if(view.q!==q.value)view.max=60;view.q=q.value;const s=find(q.value),max=view.max||60;
