@@ -148,6 +148,7 @@ button.link{text-transform:none;font-size:15px;text-align:left}
 .more{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .more button,.more button.main{background:none;color:var(--fg);border-bottom-color:var(--line);min-height:48px}
 .more button.main{border-bottom-color:var(--chord)}
+h1.section{color:var(--chord)}
 .stagehead h1{font-size:24px;margin:2px 0}
 .stagebar button,.stagebar span{opacity:.7}
 .stagebar button.main{background:none;color:var(--fg);opacity:1}
@@ -166,7 +167,7 @@ body.beating #app{margin-top:28px}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=43;
+const VERSION=44;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -500,7 +501,7 @@ function clean(src){
 let view={n:'menu'},draw;
 function go(v){autoStop();view=v;render();scrollTo(0,0)}
 function refresh(){if(view.n!=='edit'&&view.n!=='setedit')render()}
-const head=(title,back,...r)=>[h('div',{class:'top'},btn(T('← Retour'),back),h('div',{class:'row'},r)),h('h1',null,title)];
+const head=(title,back,...r)=>[h('div',{class:'top'},btn(T('← Retour'),back),h('div',{class:'row'},r)),h('h1',{class:['songs','sets','conf'].includes(view.n)?'section':''},title)];
 const menu=()=>go({n:'menu'});
 const item=(label,side,f,...x)=>h('div',{class:'item'},h('button',{type:'button',onclick:f},h('span',null,label),h('span',{class:side==='+'?'dim plus':'dim'},side||'')),x);
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]|\[[^\]]*\]/g,'').replace(/’/g,"'").toLowerCase();
