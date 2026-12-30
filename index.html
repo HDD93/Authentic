@@ -132,6 +132,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0;min-heigh
 .tap .ch.moving{opacity:.3}
 .caret{position:fixed;width:3px;margin-left:-1px;background:var(--chord);z-index:6;pointer-events:none}
 .caret span{position:absolute;left:0;bottom:100%;background:var(--chord);color:var(--bg);font:italic 900 24px/1 Anybody,sans-serif;font-stretch:70%;padding:6px 10px;white-space:nowrap}
+button.link{text-transform:none;font-size:15px;text-align:left}
 .steps{padding-left:22px;line-height:1.6}
 .steps li{margin-bottom:8px}
 /* sur scène */
@@ -165,7 +166,7 @@ body.beating #app{margin-top:28px}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=42;
+const VERSION=43;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -1103,12 +1104,31 @@ async function leave(){
   const t=CPT.s?.access;CPT.s=null;await saveSync();gate=true;ls.set('in',false);view={n:'menu'};render();
   if(t)api('/auth/v1/logout?scope=local',{method:'POST'},t).catch(()=>{})
 }
+/* mot de passe oublié : la personne envoie sa demande au responsable, qui le réinitialise */
+async function askReset(){
+  const mail=(view.mail||'').trim();
+  if(!/^\S+@\S+\.\S+$/.test(mail)){toast(T('Écris d’abord ton e-mail.'));document.getElementById('mail')?.focus();return}
+  const text=T('Flow. : j’ai oublié mon mot de passe. Peux-tu le réinitialiser ? Mon e-mail : ')+mail;
+  if(navigator.share){try{await navigator.share({text});return}catch(e){if(e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(text);toast(T('Demande copiée. Envoie-la à ton responsable.'))}catch(e){toast(T('Envoie ton e-mail à ton responsable.'))}
+}
+function passwordBox(){
+  if(!view.newpw)return h('div',{class:'row'},btn(T('Changer mon mot de passe'),()=>{view.newpw=true;redraw()},'link'));
+  const q=h('input',{id:'newpw',type:'password',autocomplete:'new-password'});
+  return h('div',{},h('label',{for:'newpw'},T('Nouveau mot de passe (6 caractères minimum)')),q,h('div',{class:'row'},btn(T('Valider'),async()=>{
+    if(q.value.length<6){toast(T('Au moins 6 caractères.'));return}
+    try{await api('/auth/v1/user',{method:'PUT',body:JSON.stringify({password:q.value})},await token());view.newpw=false;redraw();toast(T('Mot de passe changé.'))}
+    catch(e){toast(e?.code==='same_password'?T('Choisis un mot de passe différent de l’actuel.'):T('Impossible de le changer. Vérifie la connexion et réessaie.'))}
+  },'main'),btn(T('Annuler'),()=>{view.newpw=false;redraw()})))
+}
+Object.assign(EN,{'Mot de passe oublié ? Demander une réinitialisation':'Forgot password? Ask for a reset','Écris d’abord ton e-mail.':'Type your email first.','Flow. : j’ai oublié mon mot de passe. Peux-tu le réinitialiser ? Mon e-mail : ':'Flow.: I forgot my password. Can you reset it? My email: ','Demande copiée. Envoie-la à ton responsable.':'Request copied. Send it to your leader.','Envoie ton e-mail à ton responsable.':'Send your email to your leader.','Changer mon mot de passe':'Change my password','Nouveau mot de passe (6 caractères minimum)':'New password (at least 6 characters)','Valider':'Confirm','Au moins 6 caractères.':'At least 6 characters.','Mot de passe changé.':'Password changed.','Choisis un mot de passe différent de l’actuel.':'Choose a password different from the current one.','Impossible de le changer. Vérifie la connexion et réessaie.':'Could not change it. Check your connection and try again.'});
 function account(){
   const title=h('div',{class:'sec'},T('Synchronisation'));
   if(CPT.s){
     const left=Object.keys(CPT.dirty).length,state=CPT.err||(!navigator.onLine?T('Hors connexion : envoi dès le retour d’internet.'):left?T('En attente d’envoi : ')+left:CPT.at?T('Synchronisé à ')+new Date(CPT.at).toLocaleTimeString(lang()==='en'?'en-GB':'fr-BE',{hour:'2-digit',minute:'2-digit'}):T('Synchronisation en cours…'));
     return[title,h('div',{class:'card'},h('div',{class:'opt'},h('span',{style:'overflow-wrap:anywhere'},CPT.mail),h('span',{class:'dim','aria-live':'polite'},state)),
-      h('div',{class:'opt'},btn(T('Synchroniser'),async()=>{await sync();redraw()},'main'),btn(T('Se déconnecter'),leave)))]
+      h('div',{class:'opt'},btn(T('Synchroniser'),async()=>{await sync();redraw()},'main'),btn(T('Se déconnecter'),leave)),
+      passwordBox())]
   }
   if(view.swap)return[title,h('p',{},T('Cet appareil contient le carnet d’un autre compte : ')+CPT.mail+T('. Continuer l’efface de cet appareil.')),
     h('div',{class:'row'},btn(T('Remplacer'),()=>enter(view.swap),'main'),btn(T('Annuler'),()=>{view.swap=null;render()}))];
@@ -1116,7 +1136,7 @@ function account(){
   return[title,h('p',{class:'dim'},T('Connecte-toi avec le même compte sur ton téléphone et ta tablette pour retrouver tes chants et setlists sur les deux.')),
     h('form',{onsubmit:e=>{e.preventDefault();sign(false)}},field('mail','mail',T('E-mail'),'email','email'),field('pw','pw',T('Mot de passe (6 caractères minimum)'),'password','current-password'),
       h('div',{class:'row'},h('button',{type:'submit',class:'main'},T('Se connecter')),btn(T('Créer un compte'),()=>sign(true)))),
-    h('p',{class:'dim'},T('Note bien ton mot de passe : il n’y a pas encore de « mot de passe oublié ».'))]
+    h('div',{class:'row'},btn(T('Mot de passe oublié ? Demander une réinitialisation'),askReset,'link'))]
 }
 addEventListener('online',()=>sync());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
