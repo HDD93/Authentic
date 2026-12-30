@@ -75,6 +75,8 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 /* tablette */
 @media (min-width:700px) and (min-height:600px){#app{max-width:880px}.brand{font-size:30px}.menu svg{max-height:260px}.item>button:first-child{font-size:28px;padding:16px 0}.bar button,.top button{font-size:20px;min-height:52px}}
 @media (max-width:520px){.bar{gap:2px;flex-wrap:wrap;padding-left:6px;padding-right:6px}.bar button{padding:8px 5px;font-size:15px;min-width:40px}}
+.item>.grip{border:0;min-width:44px;align-self:stretch;touch-action:none;cursor:grab;font-size:24px;-webkit-user-select:none;user-select:none}
+.item.drag{background:var(--field);outline:2px solid var(--chord)}
 </style>
 </head><body>
 <div id="app"></div>
@@ -84,6 +86,16 @@ const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
 const EN={
+'Déplacer':'Move',
+'Archiver':'Archive',
+'Désarchiver':'Unarchive',
+'Supprimer':'Delete',
+'Voir les archives':'Show archived',
+'Masquer les archives':'Hide archived',
+'Archives':'Archived',
+'Glisse ≡ pour changer l’ordre.':'Drag ≡ to change the order.',
+'Setlist archivée.':'Setlist archived.',
+'Aucune setlist en cours.':'No current setlists.',
 'Toutes les tonalités':'All keys',
 'Filtrer par tonalité':'Filter by key',
 'Ajouter une section':'Add a section',
@@ -414,15 +426,21 @@ edit(){
     ...zone,
     view.id?h('div',{class:'row'},btn(view.rm?T('Confirmer la suppression'):T('Supprimer ce chant'),async()=>{if(!view.rm){view.rm=true;render();return}if(await del(view.id))go({n:'songs'})})):null]},
 sets(){
-  const s=all('set').sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-  return[...head(T('Setlists'),menu,btn(T('Nouvelle'),()=>go({n:'setedit'}),'main')),loading(),...s.map(x=>item(x.name,x.date?new Date(x.date+'T12:00').toLocaleDateString(lang()==='en'?'en-GB':'fr-BE',{day:'numeric',month:'short'}):'',()=>go({n:'set',id:x.id}))),
-    ready&&!s.length?h('p',{class:'dim'},T('Aucune setlist. Touche « Nouvelle » pour préparer un culte.')):null,
+  const every=all('set').sort((a,b)=>(a.date||'').localeCompare(b.date||'')),s=every.filter(x=>!x.archived),old=every.filter(x=>x.archived).reverse();
+  const line=x=>item(x.name,x.date?new Date(x.date+'T12:00').toLocaleDateString(lang()==='en'?'en-GB':'fr-BE',{day:'numeric',month:'short'}):'',()=>go({n:'set',id:x.id}));
+  return[...head(T('Setlists'),menu,btn(T('Nouvelle'),()=>go({n:'setedit'}),'main')),loading(),...s.map(line),
+    ready&&!s.length?h('p',{class:'dim'},old.length?T('Aucune setlist en cours.'):T('Aucune setlist. Touche « Nouvelle » pour préparer un culte.')):null,
+    old.length?h('div',{class:'row'},btn((view.old?T('Masquer les archives'):T('Voir les archives'))+' ('+old.length+')',()=>{view.old=!view.old;const y=scrollY;render();scrollTo(0,y)})):null,
+    view.old&&old.length?[h('div',{class:'sec'},T('Archives')),...old.map(line)]:null,
     h('div',{class:'row'},h('label',{for:'rcv'},T('Recevoir une setlist (.json)')),h('input',{id:'rcv',type:'file',accept:'.json,application/json',onchange:async e=>{const f=e.target.files[0];if(f){await importer(await f.text());e.target.value=''}}}))]},
 set(){
   const s=items[view.id];if(!s)return screens.sets();
   const ids=s.songs.filter(i=>items[i]);
-  return[...head(s.name,()=>go({n:'sets'}),btn(T('Modifier'),()=>go({n:'setedit',id:view.id}))),...ids.map((i,n)=>item((n+1)+'. '+items[i].title,items[i].key,()=>go({n:'song',id:i,set:view.id,t:0}))),ids.length?null:h('p',{class:'dim'},T('Setlist vide. Touche « Modifier » pour ajouter des chants.')),
-    ids.length?[h('div',{class:'sec'},T('Envoyer à l’équipe')),h('div',{class:'row'},btn(T('Titres seulement'),()=>shareSet(view.id,false)),btn(T('Avec les paroles'),()=>shareSet(view.id,true))),h('p',{class:'dim'},T('N’envoie des paroles que si tu en as le droit.'))]:null]},
+  return[...head(s.name,()=>go({n:'sets'}),btn(T('Modifier'),()=>go({n:'setedit',id:view.id}))),ids.length>1?h('p',{class:'dim'},T('Glisse ≡ pour changer l’ordre.')):null,setRows(s),ids.length?null:h('p',{class:'dim'},T('Setlist vide. Touche « Modifier » pour ajouter des chants.')),
+    ids.length?[h('div',{class:'sec'},T('Envoyer à l’équipe')),h('div',{class:'row'},btn(T('Titres seulement'),()=>shareSet(view.id,false)),btn(T('Avec les paroles'),()=>shareSet(view.id,true))),h('p',{class:'dim'},T('N’envoie des paroles que si tu en as le droit.'))]:null,
+    h('div',{class:'row',style:'margin-top:28px'},
+      btn(s.archived?T('Désarchiver'):T('Archiver'),async()=>{if(!await put(view.id,{...s,archived:!s.archived}))return;if(s.archived)render();else{go({n:'sets'});toast(T('Setlist archivée.'))}}),
+      btn(view.rm?T('Confirmer la suppression'):T('Supprimer'),async()=>{if(!view.rm){view.rm=true;const y=scrollY;render();scrollTo(0,y);return}if(await del(view.id))go({n:'sets'})},view.rm?'main':''))]},
 setedit(){
   const d=view.d||(view.d=JSON.parse(JSON.stringify({type:'set',name:'',date:'',songs:[],...items[view.id]})));
   d.songs=d.songs.filter(i=>items[i]);
@@ -521,6 +539,30 @@ function addSection(d,name){
   d.body=ta.value=start+(after?'\n\n'+after:'');view.sure=false;ta.dataset.used=1;ta.focus();ta.setSelectionRange(start.length,start.length)
 }
 const SECTIONS=['Intro','Couplet','Pré-refrain','Refrain','Pont','Instrumental','Final','Outro'];
+/* lignes d'une setlist, déplaçables au doigt ou avec les flèches du clavier */
+function setRows(s){
+  const box=h('div'),ids=s.songs.filter(i=>items[i]);
+  const store=async focus=>{const order=[...box.children].map(r=>r.dataset.id),y=scrollY;
+    await put(view.id,{...s,songs:[...order,...s.songs.filter(i=>!items[i])]});render();scrollTo(0,y);
+    if(focus!=null)document.querySelectorAll('.grip')[focus]?.focus()};
+  box.append(...ids.map((i,n)=>{
+    const grip=h('button',{type:'button',class:'grip','aria-label':T('Déplacer')+' '+items[i].title},'≡');
+    const row=item((n+1)+'. '+items[i].title,items[i].key,()=>go({n:'song',id:i,set:view.id,t:0}));
+    row.dataset.id=i;row.prepend(grip);
+    /* on déplace les voisines, pas la ligne tenue, pour ne pas perdre le doigt */
+    const up=()=>row.previousElementSibling&&(row.after(row.previousElementSibling),true),down=()=>row.nextElementSibling&&(row.before(row.nextElementSibling),true);
+    grip.onpointerdown=e=>{
+      if(e.button)return;e.preventDefault();row.classList.add('drag');let moved=false;
+      const move=ev=>{const y=ev.clientY;let p,q;
+        while((p=row.previousElementSibling)&&y<p.getBoundingClientRect().top+p.offsetHeight/2){up();moved=true}
+        while((q=row.nextElementSibling)&&y>q.getBoundingClientRect().top+q.offsetHeight/2){down();moved=true}
+        if(y<70)scrollBy(0,-12);else if(y>innerHeight-70)scrollBy(0,12)};
+      const end=()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);row.classList.remove('drag');if(moved)store()};
+      addEventListener('pointermove',move);addEventListener('pointerup',end);addEventListener('pointercancel',end)};
+    grip.onkeydown=e=>{const d=e.key==='ArrowUp'?up:e.key==='ArrowDown'?down:null;if(!d)return;e.preventDefault();if(d())store([...box.children].indexOf(row))};
+    return row}));
+  return box
+}
 /* écarte seulement les accords qui se chevaucheraient */
 function space(){document.querySelectorAll('.sheet .ln').forEach(l=>{const cs=[...l.querySelectorAll('.c')].filter(c=>c.textContent);cs.forEach(c=>c.style.marginLeft='');let top=null,right=0;cs.forEach(c=>{const r=c.getBoundingClientRect();let x=r.left;if(top!==null&&Math.abs(r.top-top)<5&&x<right){c.style.marginLeft=(right-x)+'px';x=right}top=r.top;right=x+r.width})})}
 function render(){$app.replaceChildren(...[screens[view.n]()].flat(Infinity).filter(Boolean));space();awake()}
