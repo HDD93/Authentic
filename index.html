@@ -152,7 +152,7 @@ body.beating #app{margin-top:28px}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=32;
+const VERSION=33;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -641,9 +641,8 @@ conf(){
         out,h('div',{class:'row'},btn(T('Restaurer'),()=>importer(out.value))))),
     h('div',{class:'sec'},T('Aide')),h('div',{class:'card'},
       fold('inst',T('Installer l\u2019app'),
-        ...[['iPhone / iPad',[T('Ouvre ce site dans Safari.'),T('Touche le bouton Partager (le carré avec une flèche). S\u2019il n\u2019est pas visible, touche d\u2019abord « … ».'),T('Choisis « Sur l\u2019écran d\u2019accueil ».'),T('Touche « Ajouter ».')]],
-        ['Android',[T('Ouvre ce site dans Chrome.'),T('Touche le menu ⋮ en haut à droite.'),T('Choisis « Ajouter à l\u2019écran d\u2019accueil » ou « Installer l\u2019application ».'),T('Confirme avec « Installer ».')]]]
-      .map(([t,l])=>h('details',{class:'tuto'},h('summary',null,t),h('ol',null,l.map(x=>h('li',null,x))))),
+        ...Object.keys(STEPS)
+      .map(t=>h('details',{class:'tuto'},h('summary',null,t),h('ol',null,STEPS[t].map(x=>h('li',null,T(x)))))),
         h('p',{class:'dim'},T('Importe tes chants depuis l\u2019app installée, à partir de son icône.'))),
       fold('stage',T('Sur scène'),h('ul',null,['L’écran reste allumé pendant un chant.','Dans une setlist, glisse le doigt pour changer de chant.','Une pédale Bluetooth fait défiler les paroles.','La nappe joue un fond doux dans la tonalité du chant.','La vague bat au tempo du chant.','Le mode scène n’affiche que les paroles et les accords.'].map(t=>h('li',null,T(t)))))),
     h('div',{class:'sec'},T('Application')),h('div',{class:'card'},h('div',{class:'opt'},h('span',null,T('Version ')+VERSION),btn(T('Mettre à jour l’app'),update,'main'))),
@@ -1203,9 +1202,10 @@ let prompter=null,installed=false;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompter=e;if(!gate&&mobileWeb())render()});
 addEventListener('appinstalled',()=>{prompter=null;installed=true;render()});
 const STEPS={
-  iPhone:['Ouvre ce site dans Safari.','Touche le bouton Partager (le carré avec une flèche), en bas de l’écran. S’il n’est pas visible, touche d’abord « … ».','Fais défiler et choisis « Sur l’écran d’accueil ».','Touche « Ajouter ».'],
-  iPad:['Ouvre ce site dans Safari.','Touche le bouton Partager (le carré avec une flèche), en haut à droite.','Choisis « Sur l’écran d’accueil ».','Touche « Ajouter ».'],
+  iPhone:['Ouvre ce site dans Safari.','Touche l’icône avec les petits traits, à gauche de l’adresse, en bas de l’écran (ou le bouton « … »).','Touche « Partager ».','Fais défiler et choisis « Sur l’écran d’accueil ». S’il n’y est pas, touche d’abord « En voir plus ».','Touche « Ajouter ».'],
+  iPad:['Ouvre ce site dans Safari.','Touche le bouton Partager (le carré avec une flèche), en haut à droite. S’il n’est pas là, passe par l’icône à gauche de l’adresse.','Fais défiler et choisis « Sur l’écran d’accueil ». S’il n’y est pas, touche d’abord « En voir plus ».','Touche « Ajouter ».'],
   Android:['Ouvre ce site dans Chrome.','Touche le menu ⋮ en haut à droite.','Choisis « Ajouter à l’écran d’accueil » ou « Installer l’application ».','Confirme avec « Installer ».']};
+Object.assign(EN,{'Touche l’icône avec les petits traits, à gauche de l’adresse, en bas de l’écran (ou le bouton « … »).':'Tap the icon with the small lines, left of the address at the bottom of the screen (or the “…” button).','Touche « Partager ».':'Tap “Share”.','Fais défiler et choisis « Sur l’écran d’accueil ». S’il n’y est pas, touche d’abord « En voir plus ».':'Scroll and choose “Add to Home Screen”. If it is not there, tap “View More” first.','Touche « Ajouter ».':'Tap “Add”.','Touche le bouton Partager (le carré avec une flèche), en haut à droite. S’il n’est pas là, passe par l’icône à gauche de l’adresse.':'Tap the Share button (square with an arrow) at the top right. If it is not there, use the icon left of the address.'});
 screens.install=()=>{
   const dev=view.dev,choice=h('div',{class:'row devices',role:'group','aria-label':T('Tu es sur quel appareil ?')},Object.keys(STEPS).map(n=>{const b=btn(n,()=>{view.dev=n;render()},dev===n?'main':'');b.setAttribute('aria-pressed',dev===n);return b}));
   return[brand('login',h('b',{class:'word'},'LOW')),
