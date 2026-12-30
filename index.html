@@ -84,6 +84,19 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 .swipe.on>.acts{visibility:visible}
 .acts>button{border:0;border-radius:0;margin:0;min-width:104px;padding:0 12px;background:var(--field);color:var(--fg);font-size:15px}
 .acts>button.danger{background:var(--chord);color:var(--bg);font-weight:700}
+.card{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:0}
+.card>*+*{border-top:1px solid var(--line)}
+.opt{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:12px 14px}
+.seg{display:flex;background:var(--field);border-radius:8px;padding:3px;gap:3px}
+.seg button{border:0;border-radius:6px;margin:0;min-width:92px;min-height:40px;padding:6px 12px;font-size:15px}
+.fold>summary{cursor:pointer;padding:16px 14px;font-weight:700;display:flex;justify-content:space-between;align-items:center;list-style:none}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::after{content:'+';font-size:22px;line-height:1;color:var(--chord)}
+.fold[open]>summary::after{content:'−'}
+.fold>div{padding:0 14px 14px}
+.fold .row{margin:8px 0}
+.fold p{margin:8px 0}
+.fold .tuto:last-of-type summary{border-bottom:0}
 </style>
 </head><body>
 <div id="app"></div>
@@ -92,8 +105,20 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=12;
+const VERSION=13;
 const EN={
+'Apparence':'Appearance',
+'Thème':'Theme',
+'Sombre':'Dark',
+'Aide':'Help',
+'Application':'App',
+'Mes chants':'My songs',
+'Importer des chants':'Import songs',
+'Choisir un fichier (.json)':'Choose a file (.json)',
+'Restaurer un texte copié':'Restore copied text',
+'L’écran reste allumé pendant un chant.':'The screen stays on while a song is open.',
+'Dans une setlist, glisse le doigt pour changer de chant.':'In a setlist, swipe to change song.',
+'Une pédale Bluetooth fait défiler les paroles.':'A Bluetooth pedal scrolls the lyrics.',
 'Mise à jour':'Update',
 'Mettre à jour l’app':'Update the app',
 'Pas de connexion internet. Réessaie plus tard.':'No internet connection. Try again later.',
@@ -476,23 +501,32 @@ setedit(){
 conf(){
   const light=document.documentElement.dataset.mode==='clair';
   const theme=m=>{document.documentElement.dataset.mode=m;ls.set('mode',m);render()};
-  const out=h('textarea',{rows:'6','aria-label':T('Sauvegarde'),placeholder:T('Colle ici une sauvegarde à restaurer')});
+  const out=h('textarea',{rows:'5','aria-label':T('Sauvegarde'),placeholder:T('Colle ici une sauvegarde à restaurer')});
   const json=()=>JSON.stringify(items);
-  return[...head(T('Réglages'),menu),h('div',{class:'sec'},T('Langue')),h('div',{class:'row'},[['Français','fr'],['English','en']].map(([t,v])=>{const b=btn(t,()=>{ls.set('lang',v);document.documentElement.lang=v;render()},lang()===v?'main':'');b.setAttribute('aria-pressed',lang()===v);return b})),
-    h('div',{class:'sec'},T('Affichage')),h('div',{class:'row'},btn(T('Sombre (scène)'),()=>theme('sombre'),light?'':'main'),btn(T('Clair'),()=>theme('clair'),light?'main':'')),
-    h('div',{class:'sec'},T('Installer l\u2019app')),
-    ...[['iPhone / iPad',[T('Ouvre ce site dans Safari.'),T('Touche le bouton Partager (le carré avec une flèche). S\u2019il n\u2019est pas visible, touche d\u2019abord « … ».'),T('Choisis « Sur l\u2019écran d\u2019accueil ».'),T('Touche « Ajouter ».')]],
-        ['Android',[T('Ouvre ce site dans Chrome.'),T('Touche le menu ⋮ en haut à droite.'),T('Choisis « Ajouter à l\u2019écran d\u2019accueil » ou « Installer l\u2019application ».'),T('Confirme avec « Installer ».')]]]
-      .map(([t,l])=>h('details',{class:'tuto'},h('summary',null,t),h('ol',null,l.map(x=>h('li',null,x))))),
-    h('p',{class:'dim'},T('Importe tes chants depuis l\u2019app installée, à partir de son icône.')),
-    h('div',{class:'sec'},T('Mise à jour')),h('p',{class:'dim'},T('Version ')+VERSION+' · '+T('Tes chants et setlists sont conservés.')),h('div',{class:'row'},btn(T('Mettre à jour l’app'),update,'main')),
-    h('div',{class:'sec'},T('Sur scène')),h('p',{class:'dim'},T('L’écran reste allumé pendant un chant. Dans une setlist, glisse le doigt pour changer de chant. Une pédale Bluetooth fait défiler les paroles.')),
-    h('div',{class:'sec'},T('Importer')),h('label',{for:'file'},T('Choisis un fichier de chants (.json)')),h('input',{id:'file',type:'file',accept:'.json,application/json',onchange:async e=>{const f=e.target.files[0];if(f){await importer(await f.text());e.target.value=''}}}),
-    h('div',{class:'sec'},T('Sauvegarde')),h('p',{class:'dim'},mode==='appareil'?T('Tes chants sont enregistrés dans ce navigateur. Fais une copie régulièrement.'):T('Tes chants sont enregistrés dans ton compte, visibles de toi seul.')),
-    h('div',{class:'row'},btn(T('Exporter'),async()=>{const f=new File([json()],'authentic-sauvegarde.json',{type:'application/json'});
+  const seg=(label,list)=>h('div',{class:'opt'},h('span',null,label),h('div',{class:'seg',role:'group','aria-label':label},list.map(([t,on,f])=>{const b=btn(t,f,on?'main':'');b.setAttribute('aria-pressed',on);return b})));
+  /* les volets ouverts le restent quand l'écran est redessiné */
+  const fold=(id,title,...body)=>{const d=h('details',{class:'fold'},h('summary',null,title),h('div',null,body));d.open=!!(view.open||={})[id];d.ontoggle=()=>view.open[id]=d.open;return d};
+  const file=h('input',{id:'file',type:'file',hidden:true,accept:'.json,application/json',onchange:async e=>{const f=e.target.files[0];if(f){await importer(await f.text());e.target.value=''}}});
+  return[...head(T('Réglages'),menu),
+    h('div',{class:'sec'},T('Apparence')),h('div',{class:'card'},
+      seg(T('Langue'),[['Français','fr'],['English','en']].map(([t,v])=>[t,lang()===v,()=>{ls.set('lang',v);document.documentElement.lang=v;render()}])),
+      seg(T('Thème'),[[T('Sombre'),!light,()=>theme('sombre')],[T('Clair'),light,()=>theme('clair')]])),
+    h('div',{class:'sec'},T('Mes chants')),h('div',{class:'card'},
+      fold('imp',T('Importer des chants'),file,h('div',{class:'row'},btn(T('Choisir un fichier (.json)'),()=>file.click(),'main'))),
+      fold('save',T('Sauvegarde'),h('p',{class:'dim'},mode==='appareil'?T('Tes chants sont enregistrés dans ce navigateur. Fais une copie régulièrement.'):T('Tes chants sont enregistrés dans ton compte, visibles de toi seul.')),
+        h('div',{class:'row'},btn(T('Exporter'),async()=>{const f=new File([json()],'authentic-sauvegarde.json',{type:'application/json'});
       if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}return}
       const l=h('a',{href:URL.createObjectURL(f),download:f.name});document.body.append(l);l.click();l.remove()})),
-    out,h('div',{class:'row'},btn(T('Restaurer'),()=>importer(out.value)))]}
+        out,h('div',{class:'row'},btn(T('Restaurer'),()=>importer(out.value))))),
+    h('div',{class:'sec'},T('Aide')),h('div',{class:'card'},
+      fold('inst',T('Installer l\u2019app'),
+        ...[['iPhone / iPad',[T('Ouvre ce site dans Safari.'),T('Touche le bouton Partager (le carré avec une flèche). S\u2019il n\u2019est pas visible, touche d\u2019abord « … ».'),T('Choisis « Sur l\u2019écran d\u2019accueil ».'),T('Touche « Ajouter ».')]],
+        ['Android',[T('Ouvre ce site dans Chrome.'),T('Touche le menu ⋮ en haut à droite.'),T('Choisis « Ajouter à l\u2019écran d\u2019accueil » ou « Installer l\u2019application ».'),T('Confirme avec « Installer ».')]]]
+      .map(([t,l])=>h('details',{class:'tuto'},h('summary',null,t),h('ol',null,l.map(x=>h('li',null,x))))),
+        h('p',{class:'dim'},T('Importe tes chants depuis l\u2019app installée, à partir de son icône.'))),
+      fold('stage',T('Sur scène'),h('ul',null,['L’écran reste allumé pendant un chant.','Dans une setlist, glisse le doigt pour changer de chant.','Une pédale Bluetooth fait défiler les paroles.'].map(t=>h('li',null,T(t)))))),
+    h('div',{class:'sec'},T('Application')),h('div',{class:'card'},h('div',{class:'opt'},h('span',null,T('Version ')+VERSION),btn(T('Mettre à jour l’app'),update,'main'))),
+    h('p',{class:'dim'},T('Tes chants et setlists sont conservés.'))]}
 };
 /* écran allumé pendant un chant */
 let lock=null,locking=false;
