@@ -83,6 +83,22 @@ const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
 const EN={
+'Tu es déjà à la fin du chant.':'You are already at the end of the song.',
+'Setlist reçue : ':'Setlist received: ',
+' chant(s) introuvable(s).':' song(s) not found.',
+'Envoi impossible ici. Utilise l’app installée.':'Cannot send from here. Use the installed app.',
+'Export annulé.':'Export cancelled.',
+'Défiler':'Scroll',
+'Arrêter':'Stop',
+'Moins vite':'Slower',
+'Plus vite':'Faster',
+'Envoyer à l’équipe':'Send to the team',
+'Titres seulement':'Titles only',
+'Avec les paroles':'With lyrics',
+'N’envoie des paroles que si tu en as le droit.':'Only send lyrics if you have the right to.',
+'Recevoir une setlist (.json)':'Receive a setlist (.json)',
+'Sur scène':'On stage',
+'L’écran reste allumé pendant un chant. Dans une setlist, glisse le doigt pour changer de chant. Une pédale Bluetooth fait défiler les paroles.':'The screen stays on while a song is open. In a setlist, swipe to change song. A Bluetooth pedal scrolls the lyrics.',
 ' chants importés…':' songs imported…',
 ' élément(s) importé(s).':' item(s) imported.',
 ' chant(s) modifié(s) par toi conservé(s).':' song(s) you edited were kept.',
@@ -228,6 +244,7 @@ let busy=false;
 async function importer(text){
   if(!ready||busy){toast(T('Patiente un instant.'));return}
   let o;try{o=JSON.parse(text)}catch{toast(T('Ce fichier n’est pas une sauvegarde valide.'));return}
+  if(o?.authentic==='setlist'){busy=true;try{await receive(o)}catch(e){toast(T('Ce fichier n’est pas une sauvegarde valide.'))}busy=false;render();return}
   const list=Object.entries(o||{}).filter(([id,v])=>valid(id,v));
   if(!list.length){toast(T('Aucun chant trouvé dans ce fichier.'));return}
   const songs=list.filter(([,v])=>v.type==='song'),big=songs.length>50;
@@ -298,7 +315,7 @@ function clean(src){
 
 /* écrans */
 let view={n:'menu'},draw;
-function go(v){view=v;render();scrollTo(0,0)}
+function go(v){autoStop();view=v;render();scrollTo(0,0)}
 function refresh(){if(view.n!=='edit'&&view.n!=='setedit')render()}
 const head=(title,back,...r)=>[h('div',{class:'top'},btn(T('← Retour'),back),h('div',{class:'row'},r)),h('h1',null,title)];
 const menu=()=>go({n:'menu'});
@@ -353,6 +370,8 @@ song(){
       btn(T('Tonalité'),()=>{view.keys=!view.keys;view.opts=false;re()},view.keys?'main':''),
       view.t?btn(T('Garder'),async()=>{if(await put(view.id,{...s,key:s.key?shift(s.key,view.t):'',body:s.body.replace(/\[([^\]]*)\]/g,(m,c)=>'['+shift(c,view.t,flats(view.t))+']')}))go({...view,t:0})}):null,
       btn(T('Affichage'),()=>{view.opts=!view.opts;view.keys=false;re()},view.opts?'main':''),
+      btn(scrolling?T('Arrêter'):T('Défiler'),()=>{if(scrolling)autoStop();else{view.opts=view.keys=false;re();autoStart()}re()},scrolling?'main':''),
+      scrolling?btn(T('Moins vite'),()=>speed(-4)):null,scrolling?btn(T('Plus vite'),()=>speed(4)):null,
       set&&btn('→',()=>i<ids.length-1?move(1):toast(T('Dernier chant'))))]},
 edit(){
   const d=view.d||(view.d={type:'song',title:'',key:'',bpm:'',body:'',...items[view.id]}),start=view.start||(view.start=JSON.stringify(d));
@@ -381,11 +400,13 @@ edit(){
 sets(){
   const s=all('set').sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   return[...head(T('Setlists'),menu,btn(T('Nouvelle'),()=>go({n:'setedit'}),'main')),loading(),...s.map(x=>item(x.name,x.date?new Date(x.date+'T12:00').toLocaleDateString(lang()==='en'?'en-GB':'fr-BE',{day:'numeric',month:'short'}):'',()=>go({n:'set',id:x.id}))),
-    ready&&!s.length?h('p',{class:'dim'},T('Aucune setlist. Touche « Nouvelle » pour préparer un culte.')):null]},
+    ready&&!s.length?h('p',{class:'dim'},T('Aucune setlist. Touche « Nouvelle » pour préparer un culte.')):null,
+    h('div',{class:'row'},h('label',{for:'rcv'},T('Recevoir une setlist (.json)')),h('input',{id:'rcv',type:'file',accept:'.json,application/json',onchange:async e=>{const f=e.target.files[0];if(f){await importer(await f.text());e.target.value=''}}}))]},
 set(){
   const s=items[view.id];if(!s)return screens.sets();
   const ids=s.songs.filter(i=>items[i]);
-  return[...head(s.name,()=>go({n:'sets'}),btn(T('Modifier'),()=>go({n:'setedit',id:view.id}))),...ids.map((i,n)=>item((n+1)+'. '+items[i].title,items[i].key,()=>go({n:'song',id:i,set:view.id,t:0}))),ids.length?null:h('p',{class:'dim'},T('Setlist vide. Touche « Modifier » pour ajouter des chants.'))]},
+  return[...head(s.name,()=>go({n:'sets'}),btn(T('Modifier'),()=>go({n:'setedit',id:view.id}))),...ids.map((i,n)=>item((n+1)+'. '+items[i].title,items[i].key,()=>go({n:'song',id:i,set:view.id,t:0}))),ids.length?null:h('p',{class:'dim'},T('Setlist vide. Touche « Modifier » pour ajouter des chants.')),
+    ids.length?[h('div',{class:'sec'},T('Envoyer à l’équipe')),h('div',{class:'row'},btn(T('Titres seulement'),()=>shareSet(view.id,false)),btn(T('Avec les paroles'),()=>shareSet(view.id,true))),h('p',{class:'dim'},T('N’envoie des paroles que si tu en as le droit.'))]:null]},
 setedit(){
   const d=view.d||(view.d=JSON.parse(JSON.stringify({type:'set',name:'',date:'',songs:[],...items[view.id]})));
   d.songs=d.songs.filter(i=>items[i]);
@@ -409,6 +430,7 @@ conf(){
         ['Android',[T('Ouvre ce site dans Chrome.'),T('Touche le menu ⋮ en haut à droite.'),T('Choisis « Ajouter à l\u2019écran d\u2019accueil » ou « Installer l\u2019application ».'),T('Confirme avec « Installer ».')]]]
       .map(([t,l])=>h('details',{class:'tuto'},h('summary',null,t),h('ol',null,l.map(x=>h('li',null,x))))),
     h('p',{class:'dim'},T('Importe tes chants depuis l\u2019app installée, à partir de son icône.')),
+    h('div',{class:'sec'},T('Sur scène')),h('p',{class:'dim'},T('L’écran reste allumé pendant un chant. Dans une setlist, glisse le doigt pour changer de chant. Une pédale Bluetooth fait défiler les paroles.')),
     h('div',{class:'sec'},T('Importer')),h('label',{for:'file'},T('Choisis un fichier de chants (.json)')),h('input',{id:'file',type:'file',accept:'.json,application/json',onchange:async e=>{const f=e.target.files[0];if(f){await importer(await f.text());e.target.value=''}}}),
     h('div',{class:'sec'},T('Sauvegarde')),h('p',{class:'dim'},mode==='appareil'?T('Tes chants sont enregistrés dans ce navigateur. Fais une copie régulièrement.'):T('Tes chants sont enregistrés dans ton compte, visibles de toi seul.')),
     h('div',{class:'row'},btn(T('Exporter'),async()=>{const f=new File([json()],'authentic-sauvegarde.json',{type:'application/json'});
@@ -416,9 +438,64 @@ conf(){
       const l=h('a',{href:URL.createObjectURL(f),download:f.name});document.body.append(l);l.click();l.remove()})),
     out,h('div',{class:'row'},btn(T('Restaurer'),()=>importer(out.value)))]}
 };
+/* écran allumé pendant un chant */
+let lock=null,locking=false;
+async function awake(){
+  const want=view.n==='song'&&document.visibilityState==='visible';
+  if(want&&!lock&&!locking){locking=true;try{const l=await navigator.wakeLock?.request('screen');if(l){lock=l;l.addEventListener('release',()=>{if(lock===l)lock=null})}}catch(e){}locking=false;if(view.n!=='song')awake()}
+  else if(!want&&lock){const l=lock;lock=null;l.release().catch(()=>{})}
+}
+document.addEventListener('visibilitychange',awake);
+/* chant précédent / suivant dans la setlist */
+function step(d){const set=view.set&&items[view.set];if(!set)return;const ids=set.songs.filter(i=>items[i]),i=ids.indexOf(view.id)+d;
+  if(i<0||i>=ids.length){toast(i<0?T('Premier chant'):T('Dernier chant'));return}go({...view,id:ids[i],t:0})}
+/* glisser le doigt */
+let sx=null,sy=0;
+addEventListener('touchstart',e=>{sx=null;if(view.n!=='song'||e.touches.length!==1||e.target.closest('.bar'))return;sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+addEventListener('touchend',e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;sx=null;if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy))step(dx<0?1:-1)},{passive:true});
+/* pédale Bluetooth : elle envoie des flèches ou Page haut / bas */
+addEventListener('keydown',e=>{if(view.n!=='song'||e.altKey||e.ctrlKey||e.metaKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
+  const d={PageDown:1,ArrowDown:1,ArrowRight:1,PageUp:-1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(!d)return;e.preventDefault();
+  const el=document.scrollingElement,end=d>0?el.scrollTop+el.clientHeight>=el.scrollHeight-2:el.scrollTop<=2;
+  if(end)step(d);else scrollBy(0,d*el.clientHeight*.7)});
+/* défilement automatique */
+let scrolling=false,raf=0;
+function autoStop(){scrolling=false;cancelAnimationFrame(raf)}
+function autoStart(){
+  const el=document.scrollingElement,bottom=()=>el.scrollTop+el.clientHeight>=el.scrollHeight-1;
+  if(bottom()){toast(T('Tu es déjà à la fin du chant.'));return}
+  scrolling=true;let last=0,acc=0;
+  const tick=t=>{if(!scrolling)return;if(last)acc+=(t-last)/1000*ls.get('speed',16);last=t;
+    if(acc>=1){const n=Math.floor(acc);acc-=n;scrollBy(0,n);if(bottom()){autoStop();const y=scrollY;render();scrollTo(0,y);return}}
+    raf=requestAnimationFrame(tick)};
+  raf=requestAnimationFrame(tick)
+}
+const speed=d=>ls.set('speed',Math.max(4,Math.min(80,ls.get('speed',16)+d)));
+/* envoyer et recevoir une setlist */
+function shareSet(id,words){
+  const s=items[id],ids=s.songs.filter(i=>items[i]),songs={};
+  if(words)for(const i of ids)songs[i]=items[i];
+  const slug=s.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\W+/g,'-').slice(0,30)||'authentic';
+  deliver(JSON.stringify({authentic:'setlist',id,set:{type:'set',name:s.name,date:s.date||'',songs:ids},titles:ids.map(i=>items[i].title),songs}),'setlist-'+slug+'.json')
+}
+async function receive(o){
+  const s=o.set;if(!s||typeof s.name!=='string'||!Array.isArray(s.songs)||!/^[\w-]{1,60}$/.test(o.id)){toast(T('Ce fichier n’est pas une sauvegarde valide.'));return}
+  const byTitle=new Map(all('song').map(x=>[norm(x.title),x.id])),ids=[];let missing=0;
+  for(let k=0;k<s.songs.length;k++){
+    const i=String(s.songs[k]),title=norm(String(o.titles?.[k]??'')),v=o.songs?.[i];
+    if(items[i]?.type==='song'&&norm(items[i].title)===title){ids.push(i);continue}
+    if(byTitle.has(title)){ids.push(byTitle.get(title));continue}
+    if(v?.type==='song'&&valid(i,v)){const id=items[i]?newId():i;if(await put(id,v)){ids.push(id);continue}}
+    missing++
+  }
+  if(await put(o.id,{type:'set',name:s.name,date:typeof s.date==='string'?s.date:'',songs:ids}))toast(T('Setlist reçue : ')+s.name+(missing?' · '+missing+T(' chant(s) introuvable(s).'):''))
+}
+function deliver(data,name){const f=new File([data],name,{type:'application/json'});
+  if(navigator.canShare?.({files:[f]})){navigator.share({files:[f]}).catch(()=>{});return}
+  const l=h('a',{href:URL.createObjectURL(f),download:name});document.body.append(l);l.click();l.remove()}
 /* écarte seulement les accords qui se chevaucheraient */
 function space(){document.querySelectorAll('.sheet .ln').forEach(l=>{const cs=[...l.querySelectorAll('.c')].filter(c=>c.textContent);cs.forEach(c=>c.style.marginLeft='');let top=null,right=0;cs.forEach(c=>{const r=c.getBoundingClientRect();let x=r.left;if(top!==null&&Math.abs(r.top-top)<5&&x<right){c.style.marginLeft=(right-x)+'px';x=right}top=r.top;right=x+r.width})})}
-function render(){$app.replaceChildren(...[screens[view.n]()].flat(Infinity).filter(Boolean));space()}
+function render(){$app.replaceChildren(...[screens[view.n]()].flat(Infinity).filter(Boolean));space();awake()}
 addEventListener('resize',space);document.fonts?.ready.then(space);document.fonts?.addEventListener('loadingdone',space);
 document.documentElement.dataset.mode=ls.get('mode','sombre');
 document.documentElement.style.setProperty('--size',ls.get('size',SIZE0)+'px');
