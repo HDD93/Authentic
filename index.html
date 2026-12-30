@@ -92,7 +92,15 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
+const VERSION=12;
 const EN={
+'Mise à jour':'Update',
+'Mettre à jour l’app':'Update the app',
+'Pas de connexion internet. Réessaie plus tard.':'No internet connection. Try again later.',
+'Recherche de la dernière version…':'Looking for the latest version…',
+'Version ':'Version ',
+'Tes chants et setlists sont conservés.':'Your songs and setlists are kept.',
+'Cette page se met à jour toute seule. Si le numéro n’a pas changé, ferme-la et rouvre-la.':'This page updates itself. If the number hasn’t changed, close it and open it again.',
 'Confirmer':'Confirm',
 'Chant supprimé.':'Song deleted.',
 'Setlist supprimée.':'Setlist deleted.',
@@ -477,6 +485,7 @@ conf(){
         ['Android',[T('Ouvre ce site dans Chrome.'),T('Touche le menu ⋮ en haut à droite.'),T('Choisis « Ajouter à l\u2019écran d\u2019accueil » ou « Installer l\u2019application ».'),T('Confirme avec « Installer ».')]]]
       .map(([t,l])=>h('details',{class:'tuto'},h('summary',null,t),h('ol',null,l.map(x=>h('li',null,x))))),
     h('p',{class:'dim'},T('Importe tes chants depuis l\u2019app installée, à partir de son icône.')),
+    h('div',{class:'sec'},T('Mise à jour')),h('p',{class:'dim'},T('Version ')+VERSION+' · '+T('Tes chants et setlists sont conservés.')),h('div',{class:'row'},btn(T('Mettre à jour l’app'),update,'main')),
     h('div',{class:'sec'},T('Sur scène')),h('p',{class:'dim'},T('L’écran reste allumé pendant un chant. Dans une setlist, glisse le doigt pour changer de chant. Une pédale Bluetooth fait défiler les paroles.')),
     h('div',{class:'sec'},T('Importer')),h('label',{for:'file'},T('Choisis un fichier de chants (.json)')),h('input',{id:'file',type:'file',accept:'.json,application/json',onchange:async e=>{const f=e.target.files[0];if(f){await importer(await f.text());e.target.value=''}}}),
     h('div',{class:'sec'},T('Sauvegarde')),h('p',{class:'dim'},mode==='appareil'?T('Tes chants sont enregistrés dans ce navigateur. Fais une copie régulièrement.'):T('Tes chants sont enregistrés dans ton compte, visibles de toi seul.')),
@@ -597,6 +606,17 @@ function swipeRow(row,actions){
   row.addEventListener('click',e=>{if(swiped||open){e.stopPropagation();e.preventDefault();if(!swiped)close();swiped=false}},true);
   row.onkeydown=e=>{if(e.key==='Delete'){show();setTimeout(()=>acts.firstChild.focus(),200)}else if(e.key==='Escape')close()};
   return box
+}
+/* va chercher la dernière version en ligne puis recharge ; les chants (IndexedDB) ne sont pas touchés */
+async function update(){
+  const no=()=>toast(T('Pas de connexion internet. Réessaie plus tard.'));
+  if(!navigator.onLine)return no();
+  toast(T('Recherche de la dernière version…'));
+  try{
+    const r=await Promise.all(['./','index.html'].map(u=>fetch(u,{cache:'reload'})));if(r.some(x=>!x.ok))return no();
+    await (await navigator.serviceWorker?.getRegistration())?.update().catch(()=>{});
+    location.reload()
+  }catch(e){no()}
 }
 /* écarte seulement les accords qui se chevaucheraient */
 function space(){document.querySelectorAll('.sheet .ln').forEach(l=>{const cs=[...l.querySelectorAll('.c')].filter(c=>c.textContent);cs.forEach(c=>c.style.marginLeft='');let top=null,right=0;cs.forEach(c=>{const r=c.getBoundingClientRect();let x=r.left;if(top!==null&&Math.abs(r.top-top)<5&&x<right){c.style.marginLeft=(right-x)+'px';x=right}top=r.top;right=x+r.width})})}
