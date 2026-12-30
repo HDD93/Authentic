@@ -98,6 +98,12 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 .fold p{margin:8px 0}
 .fold .tuto:last-of-type summary{border-bottom:0}
 .brand.login{display:block;font-size:44px;margin:12vh 0 24px}
+.menu .brand{align-self:flex-start}
+#intro{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .5s}
+#intro .brand{margin:0;font-size:min(52px,13vw);white-space:nowrap;transform-origin:0 0;transition:transform .5s cubic-bezier(.6,0,.2,1)}
+#intro b{font:inherit}
+#intro i{display:inline-block;width:.08em;height:.8em;margin:0 .04em;background:var(--fg);vertical-align:-.05em;animation:blink .7s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
 </style>
 </head><body>
 <div id="app"></div>
@@ -106,7 +112,7 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=18;
+const VERSION=19;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -452,7 +458,7 @@ function picker(d,re){
   q.oninput=fill;fill();return[q,box]
 }
 const screens={
-menu:()=>h('div',{class:'menu'},h('div',{class:'brand'},h('span',null,'['),'Authentic',h('span',null,']')),[[T('Chants'),'songs'],[T('Setlists'),'sets'],[T('Réglages'),'conf']].map(([t,n])=>{const b=btn('',()=>go({n}));b.setAttribute('aria-label',t);b.innerHTML='<svg viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true"><text x="0" y="40" font-size="40" textLength="100" lengthAdjust="spacingAndGlyphs">'+t.toUpperCase()+'</text></svg>';return b})),
+menu:()=>h('div',{class:'menu'},h('div',{class:'brand',role:'img','aria-label':'Authentic'},h('span',null,'['),'A.',h('span',null,']')),[[T('Chants'),'songs'],[T('Setlists'),'sets'],[T('Réglages'),'conf']].map(([t,n])=>{const b=btn('',()=>go({n}));b.setAttribute('aria-label',t);b.innerHTML='<svg viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true"><text x="0" y="40" font-size="40" textLength="100" lengthAdjust="spacingAndGlyphs">'+t.toUpperCase()+'</text></svg>';return b})),
 songs(){
   const list=h('div'),q=h('input',{type:'search',placeholder:T('Titre ou paroles'),'aria-label':T('Chercher'),value:view.q||''});
   const fr=ls.get('fr',false),count={};for(const x of all('song')){const k=keyOf(x.key);if(k)count[k]=(count[k]||0)+1}
@@ -915,6 +921,26 @@ async function readImage(files,say){
   }
   return readLocal(files,say)
 }
+/* ouverture : le nom s'écrit à la machine, s'efface jusqu'à [A.], puis le logo rejoint le coin de l'accueil */
+async function intro(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const name='Authentic',text=h('b'),caret=h('i'),mark=h('div',{class:'brand'},h('span',null,'['),text,caret,h('span',null,']'));
+  const box=h('div',{id:'intro','aria-hidden':'true',onclick:()=>box.remove()},mark);document.body.append(box);
+  const wait=ms=>new Promise(ok=>setTimeout(ok,ms));
+  await Promise.race([document.fonts?.load('italic 900 40px Anybody'),wait(500)]).catch(()=>{});
+  await wait(250);
+  for(let i=1;i<=name.length&&box.isConnected;i++){text.textContent=name.slice(0,i);await wait(95)}
+  await wait(450);
+  for(let i=name.length-1;i>=1&&box.isConnected;i--){text.textContent=name.slice(0,i);await wait(50)}
+  if(!box.isConnected)return;
+  text.textContent='A.';caret.remove();await wait(250);
+  const to=document.querySelector('.menu .brand');
+  if(to){const a=mark.getBoundingClientRect(),b=to.getBoundingClientRect();to.style.visibility='hidden';
+    mark.style.transform='translate('+(b.left-a.left)+'px,'+(b.top-a.top)+'px) scale('+b.height/a.height+')'}
+  else{mark.style.transition='opacity .5s';mark.style.opacity=0}
+  box.style.backgroundColor='transparent';box.style.pointerEvents='none';
+  await wait(520);if(to)to.style.visibility='';box.remove()
+}
 /* écarte seulement les accords qui se chevaucheraient */
 function space(){document.querySelectorAll('.sheet .ln').forEach(l=>{const cs=[...l.querySelectorAll('.c')].filter(c=>c.textContent);cs.forEach(c=>c.style.marginLeft='');let top=null,right=0;cs.forEach(c=>{const r=c.getBoundingClientRect();let x=r.left;if(top!==null&&Math.abs(r.top-top)<5&&x<right){c.style.marginLeft=(right-x)+'px';x=right}top=r.top;right=x+r.width})})}
 /* page de connexion à l'ouverture, tant qu'on n'est pas connecté ou qu'on n'a pas choisi de continuer sans compte */
@@ -930,6 +956,7 @@ document.documentElement.dataset.mode=ls.get('mode','sombre');
 document.documentElement.style.setProperty('--size',ls.get('size',SIZE0)+'px');
 document.documentElement.lang=lang();
 render();init();
+intro();
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script>
 </body></html>
