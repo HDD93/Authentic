@@ -101,9 +101,8 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 .menu .brand{align-self:flex-start}
 #intro{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .5s}
 #intro .brand{margin:0;font-size:min(52px,13vw);white-space:nowrap;transform-origin:0 0;transition:transform .5s cubic-bezier(.6,0,.2,1)}
-#intro b{font:inherit}
-#intro i{display:inline-block;width:.08em;height:.8em;margin:0 .04em;background:var(--fg);vertical-align:-.05em;animation:blink .7s steps(1) infinite}
-@keyframes blink{50%{opacity:0}}
+#intro b{font:inherit;display:inline-block;vertical-align:baseline}
+#intro span{display:inline-block}
 </style>
 </head><body>
 <div id="app"></div>
@@ -112,7 +111,7 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=19;
+const VERSION=20;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -921,19 +920,37 @@ async function readImage(files,say){
   }
   return readLocal(files,say)
 }
-/* ouverture : le nom s'écrit à la machine, s'efface jusqu'à [A.], puis le logo rejoint le coin de l'accueil */
+/* ouverture : [Authentic] surgit, se replie jusqu'à [A.], puis le logo rejoint le coin de l'accueil */
 async function intro(){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  const name='Authentic',text=h('b'),caret=h('i'),mark=h('div',{class:'brand'},h('span',null,'['),text,caret,h('span',null,']'));
+  const letters=[...'Authentic'].map(c=>h('b',null,c)),dot=h('b',null,'.'),open=h('span',null,'['),close=h('span',null,']');
+  dot.style.display='none';
+  const mark=h('div',{class:'brand'},open,letters,dot,close);mark.style.visibility='hidden';
   const box=h('div',{id:'intro','aria-hidden':'true',onclick:()=>box.remove()},mark);document.body.append(box);
   const wait=ms=>new Promise(ok=>setTimeout(ok,ms));
+  const play=(el,frames,ms,more)=>el.animate(frames,{duration:ms,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards',...more});
   await Promise.race([document.fonts?.load('italic 900 40px Anybody'),wait(500)]).catch(()=>{});
-  await wait(250);
-  for(let i=1;i<=name.length&&box.isConnected;i++){text.textContent=name.slice(0,i);await wait(95)}
-  await wait(450);
-  for(let i=name.length-1;i>=1&&box.isConnected;i--){text.textContent=name.slice(0,i);await wait(50)}
   if(!box.isConnected)return;
-  text.textContent='A.';caret.remove();await wait(250);
+  const coral=getComputedStyle(open).color;
+  /* les guillemets claquent autour du nom, qui devient net */
+  mark.style.visibility='';
+  play(open,[{transform:'translateX(-1.2em)',opacity:0},{transform:'none',opacity:1}],420);
+  play(close,[{transform:'translateX(1.2em)',opacity:0},{transform:'none',opacity:1}],420);
+  letters.forEach(l=>play(l,[{opacity:0,filter:'blur(10px)',transform:'scale(1.25)'},{opacity:1,filter:'blur(0)',transform:'none'}],420));
+  await wait(520);
+  /* un reflet corail traverse le mot */
+  letters.forEach((l,i)=>l.animate([{},{color:coral,transform:'translateY(-.08em)',offset:.45},{}],{duration:320,delay:i*40,easing:'ease-in-out'}));
+  await wait(850);
+  if(!box.isConnected)return;
+  /* les lettres s'envolent de droite à gauche, les guillemets se resserrent */
+  const rest=letters.slice(1).reverse();
+  rest.forEach(l=>l.style.width=l.getBoundingClientRect().width+'px');
+  rest.forEach((l,i)=>l.animate([{width:l.style.width,opacity:1,filter:'blur(0)',transform:'none'},{width:'0px',opacity:0,filter:'blur(6px)',transform:'translateY(-.45em)'}],{duration:260,delay:i*45,easing:'ease-in',fill:'forwards'}));
+  await wait(260+rest.length*45);
+  rest.forEach(l=>l.remove());dot.style.display='';
+  play(dot,[{transform:'translateY(-.9em) scale(1.8)',opacity:0,color:coral},{transform:'none',opacity:1,color:coral,offset:.6},{transform:'none'}],380);
+  await wait(430);
+  if(!box.isConnected)return;
   const to=document.querySelector('.menu .brand');
   if(to){const a=mark.getBoundingClientRect(),b=to.getBoundingClientRect();to.style.visibility='hidden';
     mark.style.transform='translate('+(b.left-a.left)+'px,'+(b.top-a.top)+'px) scale('+b.height/a.height+')'}
