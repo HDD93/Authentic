@@ -77,6 +77,13 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 @media (max-width:520px){.bar{gap:2px;flex-wrap:wrap;padding-left:6px;padding-right:6px}.bar button{padding:8px 5px;font-size:15px;min-width:40px}}
 .item>.grip{order:-1;border:0;min-width:44px;align-self:stretch;touch-action:none;cursor:grab;font-size:24px;-webkit-user-select:none;user-select:none}
 .item.drag{background:var(--field);outline:2px solid var(--chord)}
+.swipe{position:relative;overflow:hidden}
+.swipe>.item{position:relative;background:var(--bg);touch-action:pan-y;transition:margin .18s}
+.swipe.moving>.item{transition:none;-webkit-user-select:none;user-select:none}
+.swipe>.acts{position:absolute;right:0;top:0;bottom:1px;display:flex;visibility:hidden}
+.swipe.on>.acts{visibility:visible}
+.acts>button{border:0;border-radius:0;margin:0;min-width:104px;padding:0 12px;background:var(--field);color:var(--fg);font-size:15px}
+.acts>button.danger{background:var(--chord);color:var(--bg);font-weight:700}
 </style>
 </head><body>
 <div id="app"></div>
@@ -86,6 +93,11 @@ const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
 const EN={
+'Confirmer':'Confirm',
+'Chant supprimé.':'Song deleted.',
+'Setlist supprimée.':'Setlist deleted.',
+'Glisse une ligne vers la gauche pour la supprimer.':'Swipe a row left to delete it.',
+'Glisse une ligne vers la gauche pour l’archiver ou la supprimer.':'Swipe a row left to archive or delete it.',
 'Déplacer':'Move',
 'Archiver':'Archive',
 'Désarchiver':'Unarchive',
@@ -363,11 +375,11 @@ songs(){
   const ks=h('select',{'aria-label':T('Filtrer par tonalité'),style:'margin-top:8px',onchange:e=>{view.key=e.target.value;view.max=60;fill()}},h('option',{value:''},T('Toutes les tonalités')),[...MAJ,...MIN].filter(k=>count[k]).map(k=>h('option',{value:k},(fr?french(k):k)+' ('+count[k]+')')));
   ks.value=view.key||'';
   const fill=()=>{if(view.q!==q.value)view.max=60;view.q=q.value;const s=find(q.value).filter(x=>!view.key||keyOf(x.key)===view.key),max=view.max||60;
-    list.replaceChildren(...s.slice(0,max).map(x=>item(x.title,x.key,()=>go({n:'song',id:x.id,t:0}))));
+    list.replaceChildren(...s.slice(0,max).map(x=>swipeRow(item(x.title,x.key,()=>go({n:'song',id:x.id,t:0})),[[T('Supprimer'),async()=>{if(await del(x.id)){redraw();toast(T('Chant supprimé.'))}},true]])));
     if(s.length>max)list.append(h('div',{class:'row'},btn(T('Afficher plus (')+(s.length-max)+')',()=>{view.max=max+60;fill()})));
     if(ready&&!s.length)list.append(h('p',{class:'dim'},q.value||view.key?T('Aucun chant trouvé.'):T('Ton carnet est vide. Touche « Nouveau » pour écrire ou coller ton premier chant.')),q.value||view.key?'':btn(T('Ajouter un chant d’exemple'),async()=>{if(await put(newId(),{type:'song',title:'Lève les yeux (exemple)',key:'G',bpm:'72',body:'Couplet 1:\n[G]Quand la nu[D]it descend,\n[Em]je lève les [C]yeux\n\nRefrain:\n[C]Tu restes fi[G]dèle,\n[D]hier et aujourd’[Em]hui'}))render()}))};
   q.oninput=fill;fill();
-  return[...head(T('Chants'),menu,btn(T('Nouveau'),()=>go({n:'edit'}),'main')),q,ks,loading(),list]},
+  return[...head(T('Chants'),menu,btn(T('Nouveau'),()=>go({n:'edit'}),'main')),q,ks,all('song').length?h('p',{class:'dim'},T('Glisse une ligne vers la gauche pour la supprimer.')):null,loading(),list]},
 song(){
   const s=items[view.id];if(!s)return screens.songs();
   const set=view.set&&items[view.set],ids=set?set.songs.filter(i=>items[i]):[],i=ids.indexOf(view.id);
@@ -427,8 +439,9 @@ edit(){
     view.id?h('div',{class:'row'},btn(view.rm?T('Confirmer la suppression'):T('Supprimer ce chant'),async()=>{if(!view.rm){view.rm=true;render();return}if(await del(view.id))go({n:'songs'})})):null]},
 sets(){
   const every=all('set').sort((a,b)=>(a.date||'').localeCompare(b.date||'')),s=every.filter(x=>!x.archived),old=every.filter(x=>x.archived).reverse();
-  const line=x=>item(x.name,x.date?new Date(x.date+'T12:00').toLocaleDateString(lang()==='en'?'en-GB':'fr-BE',{day:'numeric',month:'short'}):'',()=>go({n:'set',id:x.id}));
-  return[...head(T('Setlists'),menu,btn(T('Nouvelle'),()=>go({n:'setedit'}),'main')),loading(),...s.map(line),
+  const line=x=>swipeRow(item(x.name,x.date?new Date(x.date+'T12:00').toLocaleDateString(lang()==='en'?'en-GB':'fr-BE',{day:'numeric',month:'short'}):'',()=>go({n:'set',id:x.id})),[[x.archived?T('Désarchiver'):T('Archiver'),async()=>{const{id,...v}=x;if(await put(id,{...v,archived:!v.archived}))redraw()}],
+    [T('Supprimer'),async()=>{if(await del(x.id)){redraw();toast(T('Setlist supprimée.'))}},true]]);
+  return[...head(T('Setlists'),menu,btn(T('Nouvelle'),()=>go({n:'setedit'}),'main')),every.length?h('p',{class:'dim'},T('Glisse une ligne vers la gauche pour l’archiver ou la supprimer.')):null,loading(),...s.map(line),
     ready&&!s.length?h('p',{class:'dim'},old.length?T('Aucune setlist en cours.'):T('Aucune setlist. Touche « Nouvelle » pour préparer un culte.')):null,
     old.length?h('div',{class:'row'},btn((view.old?T('Masquer les archives'):T('Voir les archives'))+' ('+old.length+')',()=>{view.old=!view.old;const y=scrollY;render();scrollTo(0,y)})):null,
     view.old&&old.length?[h('div',{class:'sec'},T('Archives')),...old.map(line)]:null,
@@ -561,6 +574,28 @@ function setRows(s){
       addEventListener('pointermove',move);addEventListener('pointerup',end);addEventListener('pointercancel',end)};
     grip.onkeydown=e=>{const d=e.key==='ArrowUp'?up:e.key==='ArrowDown'?down:null;if(!d)return;e.preventDefault();if(d())store([...box.children].indexOf(row))};
     return row}));
+  return box
+}
+/* glisser une ligne vers la gauche découvre ses actions */
+let shut=null;
+const redraw=()=>{const y=scrollY;render();scrollTo(0,y)};
+function swipeRow(row,actions){
+  const acts=h('div',{class:'acts'},actions.map(([label,fn,danger])=>{let sure=false;
+    const b=h('button',{type:'button',class:danger?'danger':'',onclick:async()=>{if(danger&&!sure){sure=true;b.textContent=T('Confirmer');move(-acts.offsetWidth);return}await fn()}},label);
+    b.dataset.label=label;b.reset=()=>{sure=false};return b}));
+  const box=h('div',{class:'swipe'},acts,row);let open=false,x0,y0,from,drag=null,swiped=false;
+  const move=x=>row.style.marginRight=x?-x+'px':'';
+  const close=()=>{open=false;box.classList.remove('on');move(0);for(const b of acts.children){b.textContent=b.dataset.label;b.reset()}};
+  const show=()=>{if(shut&&shut!==close)shut();shut=close;open=true;box.classList.add('on');move(-acts.offsetWidth)};
+  row.onpointerdown=e=>{swiped=false;if(e.button)return;x0=e.clientX;y0=e.clientY;from=open?-acts.offsetWidth:0;drag=false};
+  row.onpointermove=e=>{if(drag===null)return;const dx=e.clientX-x0,dy=e.clientY-y0;
+    if(!drag){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){drag=null;return}if(Math.abs(dx)<10||Math.abs(dx)<Math.abs(dy))return;
+      drag=true;box.classList.add('on','moving');try{row.setPointerCapture(e.pointerId)}catch(_){}}
+    move(Math.max(-acts.offsetWidth,Math.min(0,from+dx)))};
+  row.onpointerup=row.onpointercancel=e=>{const d=drag;drag=null;box.classList.remove('moving');if(!d)return;swiped=true;
+    const x=from+(e.clientX-x0);x<(from?-acts.offsetWidth*.7:-50)?show():close()};
+  row.addEventListener('click',e=>{if(swiped||open){e.stopPropagation();e.preventDefault();if(!swiped)close();swiped=false}},true);
+  row.onkeydown=e=>{if(e.key==='Delete'){show();setTimeout(()=>acts.firstChild.focus(),200)}else if(e.key==='Escape')close()};
   return box
 }
 /* écarte seulement les accords qui se chevaucheraient */
