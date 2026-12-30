@@ -105,8 +105,37 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=13;
+const VERSION=14;
 const EN={
+'E-mail ou mot de passe incorrect.':'Wrong email or password.',
+'Ce compte existe déjà : touche « Se connecter ».':'This account already exists: tap “Sign in”.',
+'Mot de passe trop court (6 caractères minimum).':'Password too short (at least 6 characters).',
+'Adresse e-mail refusée.':'Email address rejected.',
+'Vérifie l’adresse e-mail et le mot de passe.':'Check the email address and password.',
+'La confirmation d’e-mail est encore activée dans Supabase.':'Email confirmation is still on in Supabase.',
+'La table n’est pas encore créée dans Supabase.':'The table has not been created in Supabase yet.',
+'Trop d’essais. Attends quelques minutes.':'Too many attempts. Wait a few minutes.',
+'Connexion au serveur impossible. Réessaie plus tard.':'Cannot reach the server. Try again later.',
+'Écris ton e-mail et ton mot de passe.':'Enter your email and password.',
+'Synchronisation':'Sync',
+'Hors connexion : envoi dès le retour d’internet.':'Offline: will send when internet is back.',
+'En attente d’envoi : ':'Waiting to send: ',
+'Synchronisé à ':'Synced at ',
+'Synchronisation en cours…':'Syncing…',
+'Synchroniser':'Sync now',
+'Se déconnecter':'Sign out',
+'Cet appareil contient le carnet d’un autre compte : ':'This device holds the songbook of another account: ',
+'. Continuer l’efface de cet appareil.':'. Continuing removes it from this device.',
+'Remplacer':'Replace',
+'Annuler':'Cancel',
+'Connecte-toi avec le même compte sur ton téléphone et ta tablette pour retrouver tes chants et setlists sur les deux.':'Sign in with the same account on your phone and tablet to get your songs and setlists on both.',
+'E-mail':'Email',
+'Mot de passe (6 caractères minimum)':'Password (at least 6 characters)',
+'Se connecter':'Sign in',
+'Créer un compte':'Create an account',
+'Note bien ton mot de passe : il n’y a pas encore de « mot de passe oublié ».':'Keep your password safe: there is no “forgot password” yet.',
+'Tes chants sont enregistrés sur cet appareil et dans ton compte.':'Your songs are saved on this device and in your account.',
+'Cette version claude.ai suit déjà ton compte claude.ai. La connexion par e-mail est dans l’app installée.':'This claude.ai version already follows your claude.ai account. Email sign-in is in the installed app.',
 'Apparence':'Appearance',
 'Thème':'Theme',
 'Sombre':'Dark',
@@ -283,18 +312,20 @@ const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{retur
 /* stockage sur l'appareil */
 const idb=()=>new Promise((ok,ko)=>{const r=indexedDB.open('authentic',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
 async function dbDo(mode,fn){const d=await idb();return new Promise((ok,ko)=>{const t=d.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>{d.close();ok(q.result)};t.onerror=t.onabort=()=>{d.close();ko(t.error)}})}
-const save=o=>dbDo('readwrite',st=>st.put(o,'carnet'));
+const save=o=>dbDo('readwrite',st=>{st.put(CPT,'sync');return st.put(o,'carnet')});
 let raw={};
 function expand(){const o={};for(const v of Object.values(raw))if(v.type==='pack')Object.assign(o,v.songs);for(const[k,v]of Object.entries(raw)){if(v.type==='gone')delete o[k];else if(v.type!=='pack')o[k]=v}items=o}
 let items={},col=null,ready=false,mode='',dl=null;
 async function init(){
   mode='appareil';
   try{raw=await dbDo('readonly',st=>st.get('carnet'))||{}}catch(e){toast(T('Stockage indisponible sur ce navigateur.'));return}
-  expand();ready=true;refresh();navigator.storage?.persist?.();
+  try{CPT={...CPT,...await dbDo('readonly',st=>st.get('sync'))}}catch(e){}
+  expand();ready=true;refresh();navigator.storage?.persist?.();sync();
 }
 async function write(id,v){
-  await save({...raw,[id]:v});
-  raw[id]=v;expand()
+  const had=id in raw,old=raw[id];raw[id]=v;mark(id);
+  try{await save(raw)}catch(e){if(had)raw[id]=old;else delete raw[id];throw e}
+  expand()
 }
 async function put(id,v){
   if(!ready){toast(T('Encore en chargement, réessaie dans un instant.'));return false}
@@ -302,7 +333,8 @@ async function put(id,v){
 }
 async function del(id){
   try{
-    if(Object.values(raw).some(v=>v.type==='pack'&&v.songs[id]))await write(id,{type:'gone'});
+    /* avec un compte, on garde une trace de la suppression pour les autres appareils */
+    if(CPT.owner||Object.values(raw).some(v=>v.type==='pack'&&v.songs[id]))await write(id,{type:'gone'});
     else{const next={...raw};delete next[id];await save(next);raw=next;expand()}
     return true
   }catch(e){toast(T('Suppression impossible.'));return false}
@@ -508,12 +540,13 @@ conf(){
   const fold=(id,title,...body)=>{const d=h('details',{class:'fold'},h('summary',null,title),h('div',null,body));d.open=!!(view.open||={})[id];d.ontoggle=()=>view.open[id]=d.open;return d};
   const file=h('input',{id:'file',type:'file',hidden:true,accept:'.json,application/json',onchange:async e=>{const f=e.target.files[0];if(f){await importer(await f.text());e.target.value=''}}});
   return[...head(T('Réglages'),menu),
+    account(),
     h('div',{class:'sec'},T('Apparence')),h('div',{class:'card'},
       seg(T('Langue'),[['Français','fr'],['English','en']].map(([t,v])=>[t,lang()===v,()=>{ls.set('lang',v);document.documentElement.lang=v;render()}])),
       seg(T('Thème'),[[T('Sombre'),!light,()=>theme('sombre')],[T('Clair'),light,()=>theme('clair')]])),
     h('div',{class:'sec'},T('Mes chants')),h('div',{class:'card'},
       fold('imp',T('Importer des chants'),file,h('div',{class:'row'},btn(T('Choisir un fichier (.json)'),()=>file.click(),'main'))),
-      fold('save',T('Sauvegarde'),h('p',{class:'dim'},mode==='appareil'?T('Tes chants sont enregistrés dans ce navigateur. Fais une copie régulièrement.'):T('Tes chants sont enregistrés dans ton compte, visibles de toi seul.')),
+      fold('save',T('Sauvegarde'),h('p',{class:'dim'},CPT.s?T('Tes chants sont enregistrés sur cet appareil et dans ton compte.'):mode==='appareil'?T('Tes chants sont enregistrés dans ce navigateur. Fais une copie régulièrement.'):T('Tes chants sont enregistrés dans ton compte, visibles de toi seul.')),
         h('div',{class:'row'},btn(T('Exporter'),async()=>{const f=new File([json()],'authentic-sauvegarde.json',{type:'application/json'});
       if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}return}
       const l=h('a',{href:URL.createObjectURL(f),download:f.name});document.body.append(l);l.click();l.remove()})),
@@ -652,6 +685,104 @@ async function update(){
     location.reload()
   }catch(e){no()}
 }
+/* synchronisation entre appareils (Supabase). La clé « publishable » est publique : chaque compte n'a accès qu'à ses lignes. */
+const SB='https://ilgvjmfjirlyddbviqlh.supabase.co',SBK='sb_publishable_PD_0JtUzoXiGXSAERDvMXw_vj8nJlYP';
+let CPT={owner:'',mail:'',s:null,since:'',first:false,dirty:{},at:0,err:''},syncing=null,again=false,soon,renewing=null;
+const saveSync=()=>dbDo('readwrite',st=>st.put(CPT,'sync'));
+const mark=id=>{if(CPT.owner){CPT.dirty[id]=(CPT.dirty[id]||0)+1;clearTimeout(soon);soon=setTimeout(sync,1500)}};
+async function api(path,o={},tok){
+  const r=await fetch(SB+path,{...o,cache:'no-store',headers:{apikey:SBK,'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{}),...o.headers}});
+  const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}
+  if(!r.ok)throw{status:r.status,code:j?.error_code||j?.code||j?.error};
+  return j
+}
+const session=j=>({access:j.access_token,refresh:j.refresh_token,until:Date.now()+j.expires_in*1000,uid:j.user.id,mail:j.user.email});
+async function token(){
+  const s=CPT.s;if(!s)throw{code:'out'};
+  if(s.until-60000>Date.now())return s.access;
+  renewing=renewing||api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:s.refresh})}).then(async j=>{if(CPT.s===s){CPT.s=session(j);await saveSync()}},
+    async e=>{if(e.status===400||e.status===401){if(CPT.s===s){CPT.s=null;await saveSync()}}throw e}).finally(()=>renewing=null);
+  await renewing;if(!CPT.s)throw{code:'out'};return CPT.s.access
+}
+const why=e=>T({invalid_credentials:'E-mail ou mot de passe incorrect.',user_already_exists:'Ce compte existe déjà : touche « Se connecter ».',weak_password:'Mot de passe trop court (6 caractères minimum).',
+  email_address_invalid:'Adresse e-mail refusée.',validation_failed:'Vérifie l’adresse e-mail et le mot de passe.',email_not_confirmed:'La confirmation d’e-mail est encore activée dans Supabase.',
+  PGRST205:'La table n’est pas encore créée dans Supabase.',over_request_rate_limit:'Trop d’essais. Attends quelques minutes.'}[e?.code]||'Connexion au serveur impossible. Réessaie plus tard.');
+const stable=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort()):x);
+/* reçoit d'abord, envoie ensuite ; ce qui a été modifié ici et pas encore envoyé n'est jamais écrasé */
+async function exchange(){
+  const uid=CPT.s.uid,same=()=>CPT.s?.uid===uid,seen=new Set();let changed=false,last=CPT.since;
+  const from=CPT.since?'&updated_at=gte.'+encodeURIComponent(new Date(Date.parse(CPT.since)-60000).toISOString()):'';
+  for(let n=0;;n+=200){
+    const rows=await api('/rest/v1/items?select=id,data,updated_at&order=updated_at.asc,id.asc&limit=200&offset='+n+from,{},await token());
+    if(!same())return;
+    for(const r of rows){seen.add(r.id);if(!last||Date.parse(r.updated_at)>Date.parse(last))last=r.updated_at;
+      if(CPT.dirty[r.id]||!['song','set','pack','gone'].includes(r.data?.type)||stable(raw[r.id])===stable(r.data))continue;
+      raw[r.id]=r.data;changed=true}
+    if(rows.length<200)break
+  }
+  CPT.since=last;
+  if(CPT.first){for(const id in raw)if(!seen.has(id))CPT.dirty[id]=1;CPT.first=false}
+  await save(raw);if(changed){expand();quiet()}
+  let ids=Object.keys(CPT.dirty);
+  while(ids.length){
+    const batch=[],sent={};let size=0;
+    while(ids.length&&batch.length<100){const id=ids[0],row={user_id:uid,id,data:raw[id]||{type:'gone'}},l=JSON.stringify(row).length;if(batch.length&&size+l>800000)break;ids.shift();batch.push(row);sent[id]=CPT.dirty[id];size+=l}
+    await api('/rest/v1/items?on_conflict=user_id,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(batch)},await token());
+    if(!same())return;
+    for(const id in sent)if(CPT.dirty[id]===sent[id])delete CPT.dirty[id];
+    await saveSync()
+  }
+  CPT.at=Date.now();CPT.err='';await saveSync()
+}
+function sync(){
+  if(!ready||!CPT.s||!navigator.onLine)return Promise.resolve();
+  if(syncing){again=true;return syncing}
+  return syncing=exchange().catch(e=>{CPT.err=e?.code==='out'?'':why(e)}).finally(()=>{syncing=null;if(view.n==='conf')quiet();if(again){again=false;sync()}})
+}
+/* ne redessine pas pendant qu'on écrit ou qu'on manipule une ligne */
+function quiet(){
+  if(view.n==='edit'||view.n==='setedit'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)||document.querySelector('.drag,.swipe.on,.swipe.moving'))return;
+  redraw()
+}
+async function enter(s){
+  if(CPT.owner!==s.uid){if(CPT.owner){raw={};await save(raw);expand()}CPT={...CPT,owner:s.uid,since:'',first:true,dirty:{},at:0}}
+  CPT.s=s;CPT.mail=s.mail;CPT.err='';await saveSync();view.pw='';view.swap=null;render();await sync()
+}
+async function sign(create){
+  const mail=(view.mail||'').trim(),password=view.pw||'';
+  if(!mail||!password){toast(T('Écris ton e-mail et ton mot de passe.'));return}
+  if(!ready||view.wait)return;view.wait=true;
+  try{
+    const j=await api(create?'/auth/v1/signup':'/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:mail,password})});
+    if(!j?.access_token)throw{code:'email_not_confirmed'};
+    const s=session(j);
+    if(CPT.owner&&CPT.owner!==s.uid){view.swap=s;render()}else await enter(s)
+  }catch(e){toast(why(e))}
+  view.wait=false
+}
+async function leave(){
+  await sync();
+  const t=CPT.s?.access;CPT.s=null;await saveSync();render();
+  if(t)api('/auth/v1/logout?scope=local',{method:'POST'},t).catch(()=>{})
+}
+function account(){
+  const title=h('div',{class:'sec'},T('Synchronisation'));
+  if(CPT.s){
+    const left=Object.keys(CPT.dirty).length,state=CPT.err||(!navigator.onLine?T('Hors connexion : envoi dès le retour d’internet.'):left?T('En attente d’envoi : ')+left:CPT.at?T('Synchronisé à ')+new Date(CPT.at).toLocaleTimeString(lang()==='en'?'en-GB':'fr-BE',{hour:'2-digit',minute:'2-digit'}):T('Synchronisation en cours…'));
+    return[title,h('div',{class:'card'},h('div',{class:'opt'},h('span',{style:'overflow-wrap:anywhere'},CPT.mail),h('span',{class:'dim','aria-live':'polite'},state)),
+      h('div',{class:'opt'},btn(T('Synchroniser'),async()=>{await sync();redraw()},'main'),btn(T('Se déconnecter'),leave)))]
+  }
+  if(view.swap)return[title,h('p',{},T('Cet appareil contient le carnet d’un autre compte : ')+CPT.mail+T('. Continuer l’efface de cet appareil.')),
+    h('div',{class:'row'},btn(T('Remplacer'),()=>enter(view.swap),'main'),btn(T('Annuler'),()=>{view.swap=null;render()}))];
+  const field=(id,key,label,type,auto)=>[h('label',{for:id},label),h('input',{id,type,autocomplete:auto,autocapitalize:'off',value:view[key]||'',oninput:e=>view[key]=e.target.value})];
+  return[title,h('p',{class:'dim'},T('Connecte-toi avec le même compte sur ton téléphone et ta tablette pour retrouver tes chants et setlists sur les deux.')),
+    h('form',{onsubmit:e=>{e.preventDefault();sign(false)}},field('mail','mail',T('E-mail'),'email','email'),field('pw','pw',T('Mot de passe (6 caractères minimum)'),'password','current-password'),
+      h('div',{class:'row'},h('button',{type:'submit',class:'main'},T('Se connecter')),btn(T('Créer un compte'),()=>sign(true)))),
+    h('p',{class:'dim'},T('Note bien ton mot de passe : il n’y a pas encore de « mot de passe oublié ».'))]
+}
+addEventListener('online',()=>sync());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
+setInterval(()=>{if(document.visibilityState==='visible')sync()},60000);
 /* écarte seulement les accords qui se chevaucheraient */
 function space(){document.querySelectorAll('.sheet .ln').forEach(l=>{const cs=[...l.querySelectorAll('.c')].filter(c=>c.textContent);cs.forEach(c=>c.style.marginLeft='');let top=null,right=0;cs.forEach(c=>{const r=c.getBoundingClientRect();let x=r.left;if(top!==null&&Math.abs(r.top-top)<5&&x<right){c.style.marginLeft=(right-x)+'px';x=right}top=r.top;right=x+r.width})})}
 function render(){$app.replaceChildren(...[screens[view.n]()].flat(Infinity).filter(Boolean));space();awake()}
