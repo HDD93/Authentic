@@ -78,6 +78,115 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 <div id="toast" role="status" hidden></div>
 <script>
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
+/* langue de l'interface (les chants ne sont pas traduits) */
+const EN={
+' chants importés…':' songs imported…',
+' élément(s) importé(s).':' item(s) imported.',
+' chant(s) modifié(s) par toi conservé(s).':' song(s) you edited were kept.',
+'Import interrompu après ':'Import stopped after ',
+' éléments. Relance-le.':' items. Run it again.',
+'Accord sur ':'Chord on ',
+'Afficher plus (':'Show more (',
+'Ton ':'Key ',
+' (formes de ':' (shapes in ',
+'transposé de ':'transposed ',
+'Case ':'Fret ',
+'Tonalité d’origine : ':'Original key: ',
+'Stockage indisponible sur ce navigateur.':'Storage is not available in this browser.',
+'Encore en chargement, réessaie dans un instant.':'Still loading, try again in a moment.',
+'Enregistrement impossible. Ton texte reste à l’écran.':'Could not save. Your text is still on screen.',
+'Suppression impossible.':'Could not delete.',
+'Patiente un instant.':'Please wait a moment.',
+'Ce fichier n’est pas une sauvegarde valide.':'This file is not a valid backup.',
+'Aucun chant trouvé dans ce fichier.':'No songs found in this file.',
+'← Retour':'← Back',
+'Chargement de tes chants…':'Loading your songs…',
+'Chercher un chant':'Search for a song',
+'Chants':'Songs',
+'Setlists':'Setlists',
+'Réglages':'Settings',
+'Titre ou paroles':'Title or lyrics',
+'Chercher':'Search',
+'Aucun chant trouvé.':'No songs found.',
+'Ton carnet est vide. Touche « Nouveau » pour écrire ou coller ton premier chant.':'Your songbook is empty. Tap “New” to write or paste your first song.',
+'Ajouter un chant d’exemple':'Add an example song',
+'Nouveau':'New',
+'Modifier':'Edit',
+'Aucune tonalité notée : repère pris sur le premier accord.':'No key noted: based on the first chord.',
+'Normal':'Normal',
+'Grand':'Large',
+'Très grand':'Very large',
+'Énorme':'Huge',
+'Une page':'One page',
+'Double page':'Two pages',
+'Avec accords':'With chords',
+'Paroles seules':'Lyrics only',
+'Accords complets':'Full chords',
+'Accords simples':'Simple chords',
+'Capo −':'Capo −',
+'Capo +':'Capo +',
+'Sans capo':'No capo',
+'Premier chant':'First song',
+'Dernier chant':'Last song',
+'Tonalité':'Key',
+'Garder':'Keep',
+'Affichage':'Display',
+'Modifications non enregistrées. Touche Retour encore pour les abandonner.':'Unsaved changes. Tap Back again to discard them.',
+'Donne un titre au chant.':'Give the song a title.',
+'Paroles (tape-les ou colle un chant OnSong / ChordPro)':'Lyrics (type them or paste an OnSong / ChordPro song)',
+'Couplet 1:\nTes paroles ici\n\nRefrain:\n...':'Verse 1:\nYour lyrics here\n\nChorus:\n...',
+'Autre accord, ex. D/F#':'Other chord, e.g. D/F#',
+'Autre accord':'Other chord',
+'Touche une syllabe pour y placer un accord.':'Tap a syllable to place a chord.',
+'Écris d’abord les paroles.':'Write the lyrics first.',
+'Placer':'Place',
+'Retirer':'Remove',
+'Modifier le chant':'Edit song',
+'Nouveau chant':'New song',
+'Enregistrer':'Save',
+'Titre':'Title',
+'Artiste':'Artist',
+'Nom de l’artiste ou de l’auteur':'Artist or writer name',
+'Tempo':'Tempo',
+'Paroles':'Lyrics',
+'Accords':'Chords',
+'Confirmer la suppression':'Confirm deletion',
+'Supprimer ce chant':'Delete this song',
+'Nouvelle':'New',
+'Aucune setlist. Touche « Nouvelle » pour préparer un culte.':'No setlists yet. Tap “New” to prepare a service.',
+'Setlist vide. Touche « Modifier » pour ajouter des chants.':'Empty setlist. Tap “Edit” to add songs.',
+'Modifier la setlist':'Edit setlist',
+'Nouvelle setlist':'New setlist',
+'Donne un nom à la setlist.':'Give the setlist a name.',
+'Nom':'Name',
+'Culte du dimanche':'Sunday service',
+'Date':'Date',
+'Dans la setlist':'In the setlist',
+'Ajouter':'Add',
+'Supprimer la setlist':'Delete setlist',
+'Sauvegarde':'Backup',
+'Colle ici une sauvegarde à restaurer':'Paste a backup here to restore it',
+'Sombre (scène)':'Dark (stage)',
+'Clair':'Light',
+'Installer l\u2019app':'Install the app',
+'Ouvre ce site dans Safari.':'Open this site in Safari.',
+'Touche le bouton Partager (le carré avec une flèche). S\u2019il n\u2019est pas visible, touche d\u2019abord « … ».':'Tap the Share button (the square with an arrow). If you can\u2019t see it, tap “…” first.',
+'Choisis « Sur l\u2019écran d\u2019accueil ».':'Choose “Add to Home Screen”.',
+'Touche « Ajouter ».':'Tap “Add”.',
+'Ouvre ce site dans Chrome.':'Open this site in Chrome.',
+'Touche le menu ⋮ en haut à droite.':'Tap the ⋮ menu at the top right.',
+'Choisis « Ajouter à l\u2019écran d\u2019accueil » ou « Installer l\u2019application ».':'Choose “Add to Home screen” or “Install app”.',
+'Confirme avec « Installer ».':'Confirm with “Install”.',
+'Importe tes chants depuis l\u2019app installée, à partir de son icône.':'Import your songs from the installed app, opened from its icon.',
+'Importer':'Import',
+'Choisis un fichier de chants (.json)':'Choose a song file (.json)',
+'Tes chants sont enregistrés dans ce navigateur. Fais une copie régulièrement.':'Your songs are saved in this browser. Make a copy regularly.',
+'Tes chants sont enregistrés dans ton compte, visibles de toi seul.':'Your songs are saved in your account, visible only to you.',
+'Exporter':'Export',
+'Restaurer':'Restore',
+'Langue':'Language'};
+const lang=()=>{try{return JSON.parse(localStorage.getItem('lang'))||'fr'}catch{return 'fr'}};
+const T=s=>lang()==='en'?(EN[s]??s):s;
 function h(tag,a,...kids){const e=document.createElement(tag);for(const k in a||{}){const v=a[k];if(k.startsWith('on'))e[k]=v;else if(k==='class')e.className=v;else if(k==='value')e.value=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!=null&&x!==false));return e}
 const btn=(t,f,c)=>h('button',{type:'button',onclick:f,class:c||''},t);
 let tm;function toast(t){$toast.textContent=t;$toast.hidden=false;clearTimeout(tm);tm=setTimeout(()=>$toast.hidden=true,3500)}
@@ -92,7 +201,7 @@ function expand(){const o={};for(const v of Object.values(raw))if(v.type==='pack
 let items={},col=null,ready=false,mode='',dl=null;
 async function init(){
   mode='appareil';
-  try{raw=await dbDo('readonly',st=>st.get('carnet'))||{}}catch(e){toast('Stockage indisponible sur ce navigateur.');return}
+  try{raw=await dbDo('readonly',st=>st.get('carnet'))||{}}catch(e){toast(T('Stockage indisponible sur ce navigateur.'));return}
   expand();ready=true;refresh();navigator.storage?.persist?.();
 }
 async function write(id,v){
@@ -100,31 +209,31 @@ async function write(id,v){
   raw[id]=v;expand()
 }
 async function put(id,v){
-  if(!ready){toast('Encore en chargement, réessaie dans un instant.');return false}
-  try{await write(id,v);return true}catch(e){toast('Enregistrement impossible. Ton texte reste à l’écran.');return false}
+  if(!ready){toast(T('Encore en chargement, réessaie dans un instant.'));return false}
+  try{await write(id,v);return true}catch(e){toast(T('Enregistrement impossible. Ton texte reste à l’écran.'));return false}
 }
 async function del(id){
   try{
     if(Object.values(raw).some(v=>v.type==='pack'&&v.songs[id]))await write(id,{type:'gone'});
     else{const next={...raw};delete next[id];await save(next);raw=next;expand()}
     return true
-  }catch(e){toast('Suppression impossible.');return false}
+  }catch(e){toast(T('Suppression impossible.'));return false}
 }
 const valid=(id,v)=>/^[\w-]{1,60}$/.test(id)&&v&&(v.type==='song'?typeof v.title==='string'&&typeof v.body==='string':v.type==='set'&&typeof v.name==='string'&&Array.isArray(v.songs));
 /* gros imports : les chants sont groupés en paquets, ce que tu as modifié est gardé */
 let busy=false;
 async function importer(text){
-  if(!ready||busy){toast('Patiente un instant.');return}
-  let o;try{o=JSON.parse(text)}catch{toast('Ce fichier n’est pas une sauvegarde valide.');return}
+  if(!ready||busy){toast(T('Patiente un instant.'));return}
+  let o;try{o=JSON.parse(text)}catch{toast(T('Ce fichier n’est pas une sauvegarde valide.'));return}
   const list=Object.entries(o||{}).filter(([id,v])=>valid(id,v));
-  if(!list.length){toast('Aucun chant trouvé dans ce fichier.');return}
+  if(!list.length){toast(T('Aucun chant trouvé dans ce fichier.'));return}
   const songs=list.filter(([,v])=>v.type==='song'),big=songs.length>50;
   busy=true;let n=0,kept=0;
   try{
     for(const[id,v]of list)if(v.type==='set'||!big){await write(id,v);n++}
     if(big){
       let pack={},size=0,k=0,count=0;const enc=new TextEncoder();
-      const flush=async()=>{if(!count)return;await write('pack-'+songs[0][0]+'-'+k++,{type:'pack',songs:pack});n+=count;toast(n+' / '+songs.length+' chants importés…');pack={};size=0;count=0};
+      const flush=async()=>{if(!count)return;await write('pack-'+songs[0][0]+'-'+k++,{type:'pack',songs:pack});n+=count;toast(n+' / '+songs.length+T(' chants importés…'));pack={};size=0;count=0};
       for(const[id,v]of songs){
         if(raw[id]&&raw[id].type!=='pack'){kept++;continue}
         const l=enc.encode(JSON.stringify(v)).length+id.length+8;
@@ -133,8 +242,8 @@ async function importer(text){
       }
       await flush()
     }
-    toast(n+' élément(s) importé(s).'+(kept?' '+kept+' chant(s) modifié(s) par toi conservé(s).':''))
-  }catch(e){toast('Import interrompu après '+n+' éléments. Relance-le.')}
+    toast(n+T(' élément(s) importé(s).')+(kept?' '+kept+T(' chant(s) modifié(s) par toi conservé(s).'):''))
+  }catch(e){toast(T('Import interrompu après ')+n+T(' éléments. Relance-le.'))}
   busy=false
 }
 const newId=()=>'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -165,7 +274,7 @@ function lines(body,n,onTap,fmt=c=>c,flat){
     const has=onTap||p.chords.length;
     return h('div',{class:p.text.trim()?'ln':'ln only'},words(p.text,p.chords).map(w=>h('span',{class:'w'},w.map(y=>{
       const k=[has?h('span',{class:'c'},y.ch.map(c=>fmt(shift(c,n,flat))).join(' ')):null,h('span',null,y.t||' ')];
-      return onTap?h('button',{type:'button',class:'s','aria-label':'Accord sur '+y.t,onclick:()=>onTap(li,y.at,y.ch[0])},k):h('span',{class:'s'},k)}))))
+      return onTap?h('button',{type:'button',class:'s','aria-label':T('Accord sur ')+y.t,onclick:()=>onTap(li,y.at,y.ch[0])},k):h('span',{class:'s'},k)}))))
   })
 }
 /* import : métadonnées et accords écrits au-dessus des paroles */
@@ -188,29 +297,29 @@ function clean(src){
 let view={n:'menu'},draw;
 function go(v){view=v;render();scrollTo(0,0)}
 function refresh(){if(view.n!=='edit'&&view.n!=='setedit')render()}
-const head=(title,back,...r)=>[h('div',{class:'top'},btn('← Retour',back),h('div',{class:'row'},r)),h('h1',null,title)];
+const head=(title,back,...r)=>[h('div',{class:'top'},btn(T('← Retour'),back),h('div',{class:'row'},r)),h('h1',null,title)];
 const menu=()=>go({n:'menu'});
 const item=(label,side,f,...x)=>h('div',{class:'item'},h('button',{type:'button',onclick:f},h('span',null,label),h('span',{class:'dim'},side||'')),x);
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]|\[[^\]]*\]/g,'').replace(/’/g,"'").toLowerCase();
 const cache=new WeakMap();
 function find(q){const n=norm(q);return Object.entries(items).filter(([,v])=>{if(v.type!=='song')return false;let t=cache.get(v);if(!t)cache.set(v,t=norm(v.title+' '+(v.author||'')+' '+v.body));return t.includes(n)}).map(([id,v])=>({id,...v})).sort((a,b)=>a.title.localeCompare(b.title,'fr'))}
-const loading=()=>ready?null:h('p',{class:'dim'},'Chargement de tes chants…');
+const loading=()=>ready?null:h('p',{class:'dim'},T('Chargement de tes chants…'));
 
 function picker(d,re){
-  const box=h('div'),q=h('input',{type:'search',placeholder:'Chercher un chant','aria-label':'Chercher un chant',value:view.q||''});
+  const box=h('div'),q=h('input',{type:'search',placeholder:T('Chercher un chant'),'aria-label':T('Chercher un chant'),value:view.q||''});
   const fill=()=>{view.q=q.value;box.replaceChildren(...find(q.value).filter(x=>!d.songs.includes(x.id)).slice(0,30).map(x=>item(x.title,'+',()=>{d.songs.push(x.id);re()})))};
   q.oninput=fill;fill();return[q,box]
 }
 const screens={
-menu:()=>h('div',{class:'menu'},h('div',{class:'brand'},h('span',null,'['),'Authentic',h('span',null,']')),[['Chants','songs'],['Setlists','sets'],['Réglages','conf']].map(([t,n])=>{const b=btn('',()=>go({n}));b.setAttribute('aria-label',t);b.innerHTML='<svg viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true"><text x="0" y="40" font-size="40" textLength="100" lengthAdjust="spacingAndGlyphs">'+t.toUpperCase()+'</text></svg>';return b})),
+menu:()=>h('div',{class:'menu'},h('div',{class:'brand'},h('span',null,'['),'Authentic',h('span',null,']')),[[T('Chants'),'songs'],[T('Setlists'),'sets'],[T('Réglages'),'conf']].map(([t,n])=>{const b=btn('',()=>go({n}));b.setAttribute('aria-label',t);b.innerHTML='<svg viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true"><text x="0" y="40" font-size="40" textLength="100" lengthAdjust="spacingAndGlyphs">'+t.toUpperCase()+'</text></svg>';return b})),
 songs(){
-  const list=h('div'),q=h('input',{type:'search',placeholder:'Titre ou paroles','aria-label':'Chercher',value:view.q||''});
+  const list=h('div'),q=h('input',{type:'search',placeholder:T('Titre ou paroles'),'aria-label':T('Chercher'),value:view.q||''});
   const fill=()=>{if(view.q!==q.value)view.max=60;view.q=q.value;const s=find(q.value),max=view.max||60;
     list.replaceChildren(...s.slice(0,max).map(x=>item(x.title,x.key,()=>go({n:'song',id:x.id,t:0}))));
-    if(s.length>max)list.append(h('div',{class:'row'},btn('Afficher plus ('+(s.length-max)+')',()=>{view.max=max+60;fill()})));
-    if(ready&&!s.length)list.append(h('p',{class:'dim'},q.value?'Aucun chant trouvé.':'Ton carnet est vide. Touche « Nouveau » pour écrire ou coller ton premier chant.'),q.value?'':btn('Ajouter un chant d’exemple',async()=>{if(await put(newId(),{type:'song',title:'Lève les yeux (exemple)',key:'G',bpm:'72',body:'Couplet 1:\n[G]Quand la nu[D]it descend,\n[Em]je lève les [C]yeux\n\nRefrain:\n[C]Tu restes fi[G]dèle,\n[D]hier et aujourd’[Em]hui'}))render()}))};
+    if(s.length>max)list.append(h('div',{class:'row'},btn(T('Afficher plus (')+(s.length-max)+')',()=>{view.max=max+60;fill()})));
+    if(ready&&!s.length)list.append(h('p',{class:'dim'},q.value?T('Aucun chant trouvé.'):T('Ton carnet est vide. Touche « Nouveau » pour écrire ou coller ton premier chant.')),q.value?'':btn(T('Ajouter un chant d’exemple'),async()=>{if(await put(newId(),{type:'song',title:'Lève les yeux (exemple)',key:'G',bpm:'72',body:'Couplet 1:\n[G]Quand la nu[D]it descend,\n[Em]je lève les [C]yeux\n\nRefrain:\n[C]Tu restes fi[G]dèle,\n[D]hier et aujourd’[Em]hui'}))render()}))};
   q.oninput=fill;fill();
-  return[...head('Chants',menu,btn('Nouveau',()=>go({n:'edit'}),'main')),q,loading(),list]},
+  return[...head(T('Chants'),menu,btn(T('Nouveau'),()=>go({n:'edit'}),'main')),q,loading(),list]},
 song(){
   const s=items[view.id];if(!s)return screens.songs();
   const set=view.set&&items[view.set],ids=set?set.songs.filter(i=>items[i]):[],i=ids.indexOf(view.id);
@@ -223,92 +332,94 @@ song(){
   const ref=(s.key||(s.body.match(/\[([A-G][#b]?m?(?!a))/)||[])[1]||'C').replace('M','m'),base=Math.max(0,num((ref.match(/^[A-G][#b]?/)||['C'])[0]));
   const keys=[...Array(12).keys()].map(pc=>{const d=((pc-base+18)%12)-6;return{d,label:shift(ref,d)}}),name=k=>fr?french(k):k;
   const flats=n=>/^(F|Bb|Eb|Ab|Db|Dm|Gm|Cm|Fm|Bbm|Ebm)$/.test(shift(ref,n));
-  return[...head(s.title,()=>go(set?{n:'set',id:view.set}:{n:'songs'}),btn('Modifier',()=>go({n:'edit',id:view.id}))),
-    h('div',{class:'dim'},[s.author,s.key&&'Ton '+(fr?french(shift(s.key,view.t)):shift(s.key,view.t)),capo&&'Capo '+capo+(s.key?' (formes de '+(fr?french(shift(s.key,view.t-capo)):shift(s.key,view.t-capo))+')':''),s.bpm&&s.bpm+' bpm',view.t&&'transposé de '+(view.t>0?'+':'')+view.t].filter(Boolean).join(' · ')),
+  return[...head(s.title,()=>go(set?{n:'set',id:view.set}:{n:'songs'}),btn(T('Modifier'),()=>go({n:'edit',id:view.id}))),
+    h('div',{class:'dim'},[s.author,s.key&&T('Ton ')+(fr?french(shift(s.key,view.t)):shift(s.key,view.t)),capo&&'Capo '+capo+(s.key?T(' (formes de ')+(fr?french(shift(s.key,view.t-capo)):shift(s.key,view.t-capo))+')':''),s.bpm&&s.bpm+' bpm',view.t&&T('transposé de ')+(view.t>0?'+':'')+view.t].filter(Boolean).join(' · ')),
     h('div',{class:'sheet'+(cols===2?' two':'')+(only?' words':'')},lines(s.body,view.t-capo,null,fmt,view.t-capo?flats(view.t-capo):undefined)),
     h('p',{class:'dim'},s.copyright||''),
     h('div',{class:'bar'},
       view.keys&&h('div',{class:'opts'},h('div',{class:'keys'},keys.map(k=>{const b=btn(name(k.label),()=>{view.t=k.d;re()},(view.t-k.d)%12===0?'main':'');b.setAttribute('aria-pressed',(view.t-k.d)%12===0);return b})),
-        h('div',{class:'dim'},s.key?'Tonalité d’origine : '+name(s.key):'Aucune tonalité notée : repère pris sur le premier accord.')),
+        h('div',{class:'dim'},s.key?T('Tonalité d’origine : ')+name(s.key):T('Aucune tonalité notée : repère pris sur le premier accord.'))),
       view.opts&&h('div',{class:'opts'},
-        choice('size',size,[['Normal',18],['Grand',24],['Très grand',30],['Énorme',38]]),
-        choice('cols',cols,[['Une page',1],['Double page',2]]),
-        choice('only',only,[['Avec accords',false],['Paroles seules',true]]),
+        choice('size',size,[[T('Normal'),18],[T('Grand'),24],[T('Très grand'),30],[T('Énorme'),38]]),
+        choice('cols',cols,[[T('Une page'),1],[T('Double page'),2]]),
+        choice('only',only,[[T('Avec accords'),false],[T('Paroles seules'),true]]),
         choice('fr',fr,[['C D E',false],['Do Ré Mi',true]]),
-        choice('easy',easy,[['Accords complets',false],['Accords simples',true]]),
-        h('div',{class:'row'},btn('Capo −',()=>setCapo(capo-1)),h('span',{'aria-live':'polite'},capo?'Case '+capo:'Sans capo'),btn('Capo +',()=>setCapo(capo+1)))),
-      set&&btn('←',()=>i>0?move(-1):toast('Premier chant')),
-      btn('Tonalité',()=>{view.keys=!view.keys;view.opts=false;re()},view.keys?'main':''),
-      view.t?btn('Garder',async()=>{if(await put(view.id,{...s,key:s.key?shift(s.key,view.t):'',body:s.body.replace(/\[([^\]]*)\]/g,(m,c)=>'['+shift(c,view.t,flats(view.t))+']')}))go({...view,t:0})}):null,
-      btn('Affichage',()=>{view.opts=!view.opts;view.keys=false;re()},view.opts?'main':''),
-      set&&btn('→',()=>i<ids.length-1?move(1):toast('Dernier chant')))]},
+        choice('easy',easy,[[T('Accords complets'),false],[T('Accords simples'),true]]),
+        h('div',{class:'row'},btn(T('Capo −'),()=>setCapo(capo-1)),h('span',{'aria-live':'polite'},capo?T('Case ')+capo:T('Sans capo')),btn(T('Capo +'),()=>setCapo(capo+1)))),
+      set&&btn('←',()=>i>0?move(-1):toast(T('Premier chant'))),
+      btn(T('Tonalité'),()=>{view.keys=!view.keys;view.opts=false;re()},view.keys?'main':''),
+      view.t?btn(T('Garder'),async()=>{if(await put(view.id,{...s,key:s.key?shift(s.key,view.t):'',body:s.body.replace(/\[([^\]]*)\]/g,(m,c)=>'['+shift(c,view.t,flats(view.t))+']')}))go({...view,t:0})}):null,
+      btn(T('Affichage'),()=>{view.opts=!view.opts;view.keys=false;re()},view.opts?'main':''),
+      set&&btn('→',()=>i<ids.length-1?move(1):toast(T('Dernier chant'))))]},
 edit(){
   const d=view.d||(view.d={type:'song',title:'',key:'',bpm:'',body:'',...items[view.id]}),start=view.start||(view.start=JSON.stringify(d));
   const tab=view.tab||'texte';
-  const back=()=>{if(JSON.stringify(d)!==start&&!view.sure){view.sure=true;toast('Modifications non enregistrées. Touche Retour encore pour les abandonner.');return}go(view.id?{n:'song',id:view.id,t:0}:{n:'songs'})};
+  const back=()=>{if(JSON.stringify(d)!==start&&!view.sure){view.sure=true;toast(T('Modifications non enregistrées. Touche Retour encore pour les abandonner.'));return}go(view.id?{n:'song',id:view.id,t:0}:{n:'songs'})};
   const tidy=()=>{const c=clean(d.body);d.body=c.body;for(const k in c.meta)if(!d[k])d[k]=c.meta[k]};
-  const save=async()=>{tidy();if(!d.title.trim()){toast('Donne un titre au chant.');render();return}const id=view.id||newId();if(await put(id,d))go({n:'song',id,t:0})};
+  const save=async()=>{tidy();if(!d.title.trim()){toast(T('Donne un titre au chant.'));render();return}const id=view.id||newId();if(await put(id,d))go({n:'song',id,t:0})};
   const field=(k,l,extra)=>h('div',{style:'flex:1;min-width:80px'},h('label',{for:k},l),h('input',{id:k,value:d[k]||'',oninput:e=>{d[k]=e.target.value;view.sure=false},...extra}));
   const sw=t=>{tidy();view.tab=t;view.pick=null;render()};
   let zone;
-  if(tab==='texte')zone=[h('label',{for:'body'},'Paroles (tape-les ou colle un chant OnSong / ChordPro)'),h('textarea',{id:'body',rows:'14',placeholder:'Couplet 1:\nTes paroles ici\n\nRefrain:\n...',value:d.body,oninput:e=>{d.body=e.target.value;view.sure=false}})];
+  if(tab==='texte')zone=[h('label',{for:'body'},T('Paroles (tape-les ou colle un chant OnSong / ChordPro)')),h('textarea',{id:'body',rows:'14',placeholder:T('Couplet 1:\nTes paroles ici\n\nRefrain:\n...'),value:d.body,oninput:e=>{d.body=e.target.value;view.sure=false}})];
   else{
     const tap=(line,at,cur)=>{const y=scrollY;view.pick={line,at,cur};render();scrollTo(0,y)};
     const setCh=c=>{const y=scrollY,a=d.body.split('\n'),{line,at}=view.pick,p=parse(a[line]);p.chords=p.chords.filter(x=>Math.min(x[0],p.text.length)!==at);if(c)p.chords.push([at,c]);a[line]=build(p);d.body=a.join('\n');view.pick=null;view.sure=false;render();scrollTo(0,y)};
     const root=(d.key||'C').match(/^[A-G][#b]?/),minor=/m$/.test(d.key||'')&&!/maj$/.test(d.key||''),base=(num(root?root[0]:'C')+(minor?3:0))%12;
     const flat=[1,3,5,8,10].includes(base),sug=[[0,''],[2,'m'],[4,'m'],[5,''],[7,''],[9,'m']].map(([s,q])=>(flat?FL:SH)[(base+s)%12]+q);
-    const other=h('input',{placeholder:'Autre accord, ex. D/F#','aria-label':'Autre accord',style:'flex:1;min-width:120px;width:auto'});
-    zone=[h('p',{class:'dim'},d.body?'Touche une syllabe pour y placer un accord.':'Écris d’abord les paroles.'),h('div',{class:'tap'},lines(d.body,0,tap)),
-      view.pick?h('div',{class:'pal'},h('div',{class:'row'},sug.map(c=>btn(c,()=>setCh(c)))),h('div',{class:'row'},other,btn('Placer',()=>{const v=other.value.trim().replace(/[\[\]]/g,'');if(v)setCh(v)}),view.pick.cur?btn('Retirer',()=>setCh(null)):null)):null]
+    const other=h('input',{placeholder:T('Autre accord, ex. D/F#'),'aria-label':T('Autre accord'),style:'flex:1;min-width:120px;width:auto'});
+    zone=[h('p',{class:'dim'},d.body?T('Touche une syllabe pour y placer un accord.'):T('Écris d’abord les paroles.')),h('div',{class:'tap'},lines(d.body,0,tap)),
+      view.pick?h('div',{class:'pal'},h('div',{class:'row'},sug.map(c=>btn(c,()=>setCh(c)))),h('div',{class:'row'},other,btn(T('Placer'),()=>{const v=other.value.trim().replace(/[\[\]]/g,'');if(v)setCh(v)}),view.pick.cur?btn(T('Retirer'),()=>setCh(null)):null)):null]
   }
-  return[...head(view.id?'Modifier le chant':'Nouveau chant',back,btn('Enregistrer',save,'main')),
-    field('title','Titre'),field('author','Artiste',{placeholder:'Nom de l’artiste ou de l’auteur'}),h('div',{class:'row',style:'margin:0'},field('key','Tonalité',{placeholder:'G'}),field('bpm','Tempo',{inputmode:'numeric',placeholder:'72'})),
-    h('div',{class:'row'},btn('Paroles',()=>sw('texte'),tab==='texte'?'main':''),btn('Accords',()=>sw('accords'),tab==='accords'?'main':'')),
+  return[...head(view.id?T('Modifier le chant'):T('Nouveau chant'),back,btn(T('Enregistrer'),save,'main')),
+    field('title',T('Titre')),field('author',T('Artiste'),{placeholder:T('Nom de l’artiste ou de l’auteur')}),h('div',{class:'row',style:'margin:0'},field('key',T('Tonalité'),{placeholder:'G'}),field('bpm',T('Tempo'),{inputmode:'numeric',placeholder:'72'})),
+    h('div',{class:'row'},btn(T('Paroles'),()=>sw('texte'),tab==='texte'?'main':''),btn(T('Accords'),()=>sw('accords'),tab==='accords'?'main':'')),
     ...zone,
-    view.id?h('div',{class:'row'},btn(view.rm?'Confirmer la suppression':'Supprimer ce chant',async()=>{if(!view.rm){view.rm=true;render();return}if(await del(view.id))go({n:'songs'})})):null]},
+    view.id?h('div',{class:'row'},btn(view.rm?T('Confirmer la suppression'):T('Supprimer ce chant'),async()=>{if(!view.rm){view.rm=true;render();return}if(await del(view.id))go({n:'songs'})})):null]},
 sets(){
   const s=all('set').sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-  return[...head('Setlists',menu,btn('Nouvelle',()=>go({n:'setedit'}),'main')),loading(),...s.map(x=>item(x.name,x.date?new Date(x.date+'T12:00').toLocaleDateString('fr-BE',{day:'numeric',month:'short'}):'',()=>go({n:'set',id:x.id}))),
-    ready&&!s.length?h('p',{class:'dim'},'Aucune setlist. Touche « Nouvelle » pour préparer un culte.'):null]},
+  return[...head(T('Setlists'),menu,btn(T('Nouvelle'),()=>go({n:'setedit'}),'main')),loading(),...s.map(x=>item(x.name,x.date?new Date(x.date+'T12:00').toLocaleDateString(lang()==='en'?'en-GB':'fr-BE',{day:'numeric',month:'short'}):'',()=>go({n:'set',id:x.id}))),
+    ready&&!s.length?h('p',{class:'dim'},T('Aucune setlist. Touche « Nouvelle » pour préparer un culte.')):null]},
 set(){
   const s=items[view.id];if(!s)return screens.sets();
   const ids=s.songs.filter(i=>items[i]);
-  return[...head(s.name,()=>go({n:'sets'}),btn('Modifier',()=>go({n:'setedit',id:view.id}))),...ids.map((i,n)=>item((n+1)+'. '+items[i].title,items[i].key,()=>go({n:'song',id:i,set:view.id,t:0}))),ids.length?null:h('p',{class:'dim'},'Setlist vide. Touche « Modifier » pour ajouter des chants.')]},
+  return[...head(s.name,()=>go({n:'sets'}),btn(T('Modifier'),()=>go({n:'setedit',id:view.id}))),...ids.map((i,n)=>item((n+1)+'. '+items[i].title,items[i].key,()=>go({n:'song',id:i,set:view.id,t:0}))),ids.length?null:h('p',{class:'dim'},T('Setlist vide. Touche « Modifier » pour ajouter des chants.'))]},
 setedit(){
   const d=view.d||(view.d=JSON.parse(JSON.stringify({type:'set',name:'',date:'',songs:[],...items[view.id]})));
   d.songs=d.songs.filter(i=>items[i]);
   const re=()=>{const y=scrollY;render();scrollTo(0,y)};
   const up=n=>{if(n){[d.songs[n-1],d.songs[n]]=[d.songs[n],d.songs[n-1]];re()}};
-  return[...head(view.id?'Modifier la setlist':'Nouvelle setlist',()=>go(view.id?{n:'set',id:view.id}:{n:'sets'}),btn('Enregistrer',async()=>{if(!d.name.trim()){toast('Donne un nom à la setlist.');return}const id=view.id||newId();if(await put(id,d))go({n:'set',id})},'main')),
-    h('label',{for:'nm'},'Nom'),h('input',{id:'nm',value:d.name,placeholder:'Culte du dimanche',oninput:e=>d.name=e.target.value}),
-    h('label',{for:'dt'},'Date'),h('input',{id:'dt',type:'date',value:d.date,onchange:e=>d.date=e.target.value}),
-    h('div',{class:'sec'},'Dans la setlist'),...d.songs.map((i,n)=>item((n+1)+'. '+items[i].title,'',()=>{},btn('↑',()=>up(n)),btn('Retirer',()=>{d.songs.splice(n,1);re()}))),
-    h('div',{class:'sec'},'Ajouter'),picker(d,re),
-    view.id?h('div',{class:'row'},btn(view.rm?'Confirmer la suppression':'Supprimer la setlist',async()=>{if(!view.rm){view.rm=true;re();return}if(await del(view.id))go({n:'sets'})})):null]},
+  return[...head(view.id?T('Modifier la setlist'):T('Nouvelle setlist'),()=>go(view.id?{n:'set',id:view.id}:{n:'sets'}),btn(T('Enregistrer'),async()=>{if(!d.name.trim()){toast(T('Donne un nom à la setlist.'));return}const id=view.id||newId();if(await put(id,d))go({n:'set',id})},'main')),
+    h('label',{for:'nm'},T('Nom')),h('input',{id:'nm',value:d.name,placeholder:T('Culte du dimanche'),oninput:e=>d.name=e.target.value}),
+    h('label',{for:'dt'},T('Date')),h('input',{id:'dt',type:'date',value:d.date,onchange:e=>d.date=e.target.value}),
+    h('div',{class:'sec'},T('Dans la setlist')),...d.songs.map((i,n)=>item((n+1)+'. '+items[i].title,'',()=>{},btn('↑',()=>up(n)),btn(T('Retirer'),()=>{d.songs.splice(n,1);re()}))),
+    h('div',{class:'sec'},T('Ajouter')),picker(d,re),
+    view.id?h('div',{class:'row'},btn(view.rm?T('Confirmer la suppression'):T('Supprimer la setlist'),async()=>{if(!view.rm){view.rm=true;re();return}if(await del(view.id))go({n:'sets'})})):null]},
 conf(){
   const light=document.documentElement.dataset.mode==='clair';
   const theme=m=>{document.documentElement.dataset.mode=m;ls.set('mode',m);render()};
-  const out=h('textarea',{rows:'6','aria-label':'Sauvegarde',placeholder:'Colle ici une sauvegarde à restaurer'});
+  const out=h('textarea',{rows:'6','aria-label':T('Sauvegarde'),placeholder:T('Colle ici une sauvegarde à restaurer')});
   const json=()=>JSON.stringify(items);
-  return[...head('Réglages',menu),h('div',{class:'sec'},'Affichage'),h('div',{class:'row'},btn('Sombre (scène)',()=>theme('sombre'),light?'':'main'),btn('Clair',()=>theme('clair'),light?'main':'')),
-    h('div',{class:'sec'},'Installer l\u2019app'),
-    ...[['iPhone / iPad',['Ouvre ce site dans Safari.','Touche le bouton Partager (le carré avec une flèche). S\u2019il n\u2019est pas visible, touche d\u2019abord « … ».','Choisis « Sur l\u2019écran d\u2019accueil ».','Touche « Ajouter ».']],
-        ['Android',['Ouvre ce site dans Chrome.','Touche le menu ⋮ en haut à droite.','Choisis « Ajouter à l\u2019écran d\u2019accueil » ou « Installer l\u2019application ».','Confirme avec « Installer ».']]]
+  return[...head(T('Réglages'),menu),h('div',{class:'sec'},T('Langue')),h('div',{class:'row'},[['Français','fr'],['English','en']].map(([t,v])=>{const b=btn(t,()=>{ls.set('lang',v);document.documentElement.lang=v;render()},lang()===v?'main':'');b.setAttribute('aria-pressed',lang()===v);return b})),
+    h('div',{class:'sec'},T('Affichage')),h('div',{class:'row'},btn(T('Sombre (scène)'),()=>theme('sombre'),light?'':'main'),btn(T('Clair'),()=>theme('clair'),light?'main':'')),
+    h('div',{class:'sec'},T('Installer l\u2019app')),
+    ...[['iPhone / iPad',[T('Ouvre ce site dans Safari.'),T('Touche le bouton Partager (le carré avec une flèche). S\u2019il n\u2019est pas visible, touche d\u2019abord « … ».'),T('Choisis « Sur l\u2019écran d\u2019accueil ».'),T('Touche « Ajouter ».')]],
+        ['Android',[T('Ouvre ce site dans Chrome.'),T('Touche le menu ⋮ en haut à droite.'),T('Choisis « Ajouter à l\u2019écran d\u2019accueil » ou « Installer l\u2019application ».'),T('Confirme avec « Installer ».')]]]
       .map(([t,l])=>h('details',{class:'tuto'},h('summary',null,t),h('ol',null,l.map(x=>h('li',null,x))))),
-    h('p',{class:'dim'},'Importe tes chants depuis l\u2019app installée, à partir de son icône.'),
-    h('div',{class:'sec'},'Importer'),h('label',{for:'file'},'Choisis un fichier de chants (.json)'),h('input',{id:'file',type:'file',accept:'.json,application/json',onchange:async e=>{const f=e.target.files[0];if(f){await importer(await f.text());e.target.value=''}}}),
-    h('div',{class:'sec'},'Sauvegarde'),h('p',{class:'dim'},mode==='appareil'?'Tes chants sont enregistrés dans ce navigateur. Fais une copie régulièrement.':'Tes chants sont enregistrés dans ton compte, visibles de toi seul.'),
-    h('div',{class:'row'},btn('Exporter',async()=>{const f=new File([json()],'authentic-sauvegarde.json',{type:'application/json'});
+    h('p',{class:'dim'},T('Importe tes chants depuis l\u2019app installée, à partir de son icône.')),
+    h('div',{class:'sec'},T('Importer')),h('label',{for:'file'},T('Choisis un fichier de chants (.json)')),h('input',{id:'file',type:'file',accept:'.json,application/json',onchange:async e=>{const f=e.target.files[0];if(f){await importer(await f.text());e.target.value=''}}}),
+    h('div',{class:'sec'},T('Sauvegarde')),h('p',{class:'dim'},mode==='appareil'?T('Tes chants sont enregistrés dans ce navigateur. Fais une copie régulièrement.'):T('Tes chants sont enregistrés dans ton compte, visibles de toi seul.')),
+    h('div',{class:'row'},btn(T('Exporter'),async()=>{const f=new File([json()],'authentic-sauvegarde.json',{type:'application/json'});
       if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}return}
       const l=h('a',{href:URL.createObjectURL(f),download:f.name});document.body.append(l);l.click();l.remove()})),
-    out,h('div',{class:'row'},btn('Restaurer',()=>importer(out.value)))]}
+    out,h('div',{class:'row'},btn(T('Restaurer'),()=>importer(out.value)))]}
 };
 /* écarte seulement les accords qui se chevaucheraient */
 function space(){document.querySelectorAll('.sheet .ln').forEach(l=>{const cs=[...l.querySelectorAll('.c')].filter(c=>c.textContent);cs.forEach(c=>c.style.marginLeft='');let top=null,right=0;cs.forEach(c=>{const r=c.getBoundingClientRect();let x=r.left;if(top!==null&&Math.abs(r.top-top)<5&&x<right){c.style.marginLeft=(right-x)+'px';x=right}top=r.top;right=x+r.width})})}
-function render(){$app.replaceChildren(...[screens[view.n]()].flat().filter(Boolean));space()}
+function render(){$app.replaceChildren(...[screens[view.n]()].flat(Infinity).filter(Boolean));space()}
 addEventListener('resize',space);document.fonts?.ready.then(space);document.fonts?.addEventListener('loadingdone',space);
 document.documentElement.dataset.mode=ls.get('mode','sombre');
 document.documentElement.style.setProperty('--size',ls.get('size',18)+'px');
+document.documentElement.lang=lang();
 render();init();
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script>
