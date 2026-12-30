@@ -148,7 +148,7 @@ body.beating #app{margin-top:28px}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=29;
+const VERSION=30;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -688,22 +688,27 @@ const TEAM={
 /* sur scène : nappe, vague au tempo, commandes */
 const refOf=s=>(s.key||(s.body.match(/\[([A-G][#b]?m?(?!a))/)||[])[1]||'C').replace('M','m');
 const soundKey=()=>{const s=view.n==='song'&&items[view.id];return s?shift(refOf(s),view.t||0):''};
-/* la nappe : fondamentale, quinte, octave, neuvième, sans tierce pour aller en majeur comme en mineur */
+/* la nappe : des sons purs et hauts qui scintillent ; fondamentale, quinte et neuvième, sans tierce pour aller en majeur comme en mineur */
 function voice(ctx,out,pc){
-  const t=ctx.currentTime,g=ctx.createGain(),f=ctx.createBiquadFilter(),lfo=ctx.createOscillator(),depth=ctx.createGain();
-  f.type='lowpass';f.frequency.value=800;f.Q.value=.5;lfo.frequency.value=.07;depth.gain.value=280;lfo.connect(depth);depth.connect(f.frequency);lfo.start(t);
-  const midi=(pc>=7?36:48)+pc,osc=[lfo];
-  for(const[n,v]of[[0,.3],[7,.2],[12,.2],[14,.08],[19,.08]])for(const side of[-1,1]){
-    const o=ctx.createOscillator(),a=ctx.createGain();o.type=n<12?'sawtooth':'triangle';o.frequency.value=440*2**((midi+n-69)/12);o.detune.value=side*7+Math.random()*2-1;a.gain.value=v/2;
-    let last=a;if(ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=side*.6;a.connect(p);last=p}
-    o.connect(a);last.connect(f);o.start(t);osc.push(o)}
-  f.connect(g);g.connect(out);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+3);
-  return()=>{const now=ctx.currentTime,level=Math.min(1,(now-t)/3);g.gain.cancelScheduledValues(now);g.gain.setValueAtTime(level,now);g.gain.linearRampToValueAtTime(0,now+3);osc.forEach(o=>o.stop(now+3.2));setTimeout(()=>g.disconnect(),3600)}
+  const t=ctx.currentTime,g=ctx.createGain(),osc=[],midi=(pc>=7?48:60)+pc;
+  const start=o=>{o.start(t);osc.push(o)};
+  [[-12,.2],[0,.22],[7,.16],[12,.15],[14,.07],[19,.09],[24,.07],[26,.035],[31,.03],[36,.018]].forEach(([n,v],k)=>{
+    /* chaque note respire à son propre rythme : c'est ce qui fait scintiller */
+    const a=ctx.createGain(),lfo=ctx.createOscillator(),depth=ctx.createGain(),high=n>=12;
+    a.gain.value=v*(high?.65:1);lfo.frequency.value=.05+(k*.037)%.23;depth.gain.value=v*(high?.55:.12);lfo.connect(depth);depth.connect(a.gain);start(lfo);
+    for(const side of[-1,1]){
+      const o=ctx.createOscillator(),h=ctx.createGain();o.type='sine';o.frequency.value=440*2**((midi+n-69)/12);o.detune.value=side*(high?4:2);h.gain.value=.5;o.connect(h);
+      if(ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=side*(high?.85:.3);h.connect(p);p.connect(a)}else h.connect(a);
+      start(o)}
+    a.connect(g)});
+  g.connect(out);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+4);
+  return()=>{const now=ctx.currentTime,level=Math.min(1,(now-t)/4);g.gain.cancelScheduledValues(now);g.gain.setValueAtTime(level,now);g.gain.linearRampToValueAtTime(0,now+4);osc.forEach(o=>o.stop(now+4.2));setTimeout(()=>g.disconnect(),4600)}
 }
 function room(ctx){
-  const out=ctx.createGain(),dry=ctx.createGain(),wet=ctx.createGain(),rev=ctx.createConvolver(),len=ctx.sampleRate*3,ir=ctx.createBuffer(2,len,ctx.sampleRate);
-  for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len)**3}
-  rev.buffer=ir;out.gain.value=.4;dry.gain.value=.8;wet.gain.value=.5;out.connect(dry);dry.connect(ctx.destination);out.connect(rev);rev.connect(wet);wet.connect(ctx.destination);return out
+  /* une très grande salle : la queue dure sept secondes */
+  const out=ctx.createGain(),dry=ctx.createGain(),wet=ctx.createGain(),rev=ctx.createConvolver(),len=ctx.sampleRate*7,ir=ctx.createBuffer(2,len,ctx.sampleRate);
+  for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len)**2.5*Math.min(1,i/(ctx.sampleRate*.08))}
+  rev.buffer=ir;out.gain.value=.5;dry.gain.value=.45;wet.gain.value=.9;out.connect(dry);dry.connect(ctx.destination);out.connect(rev);rev.connect(wet);wet.connect(ctx.destination);return out
 }
 let pad=null,ac=null,acOut=null;
 function padTune(key){
