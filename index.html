@@ -106,8 +106,13 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=17;
+const VERSION=18;
 const EN={
+'Lecture par l’IA…':'Reading with AI…',
+'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
+'Lu sur l’appareil. Vérifie bien le texte et les accords.':'Read on this device. Check the words and chords carefully.',
+'Limite du jour atteinte pour l’IA.':'Daily AI limit reached.',
+'L’IA n’a pas pu lire : lecture sur l’appareil.':'AI could not read it: reading on this device.',
 'Créer depuis une image':'Create from an image',
 'Lecture de l’image…':'Reading the image…',
 'Lecture de l’image… ':'Reading the image… ',
@@ -809,13 +814,14 @@ async function fromImage(files){
   let d=null;
   try{d=await readImage(files,say)}catch(e){toast(T(e?.say||'Impossible de lire cette image. Réessaie avec une capture plus nette.'))}
   reading='';
+  const done=d?.ia?'Lu par l’IA. Vérifie, puis enregistre.':'Lu sur l’appareil. Vérifie bien le texte et les accords.';if(d)delete d.ia;
   if(d&&d.body.trim()&&canRead()){
     if(view.n==='edit'){
       /* depuis « Nouveau » : on complète sans écraser ce qui est déjà écrit */
       const cur=view.d;for(const k of ['title','author','key','bpm'])if(!cur[k])cur[k]=d[k]||'';
       cur.body=cur.body.trim()?cur.body.trimEnd()+'\n\n'+d.body:d.body;view.tab='texte';redraw()
     }else go({n:'edit',d:{type:'song',title:'',key:'',bpm:'',...d},start:'{}'});
-    toast(T('Vérifie le texte et les accords, puis enregistre.'))
+    toast(T(done))
   }else{if(d&&!d.body.trim())toast(T('Aucun texte trouvé sur cette image.'));if(canRead())redraw()}
 }
 function imagePicker(){
@@ -873,7 +879,7 @@ function toSong(rows){
   }
   flush();out.body=lines.join('\n').trim();return out
 }
-async function readImage(files,say){
+async function readLocal(files,say){
   let worker;
   try{
     if(!window.Tesseract)await script('ocr/tesseract.min.js');
@@ -892,6 +898,22 @@ async function readImage(files,say){
     const d=parts[0];for(const p of parts.slice(1)){d.body+='\n\n'+(p.title?p.title+'\n':'')+p.body;d.key=d.key||p.key;d.bpm=d.bpm||p.bpm}
     return d
   }finally{await worker.terminate()}
+}
+/* lecture par l'IA pour les comptes autorisés (fonction « lire-chant » sur Supabase), sinon sur l'appareil */
+const jpeg=async file=>{const img=await createImageBitmap(file),k=Math.min(1,1568/Math.max(img.width,img.height)),c=h('canvas');
+  c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.9).split(',')[1]};
+async function readImage(files,say){
+  if(CPT.s&&navigator.onLine)try{
+    say(T('Lecture par l’IA…'));
+    const images=[];for(const f of files.slice(0,3))images.push(await jpeg(f));
+    const d=await api('/functions/v1/lire-chant',{method:'POST',body:JSON.stringify({images}),signal:AbortSignal.timeout?.(90000)},await token());
+    const v=x=>typeof x==='string'||typeof x==='number'?String(x):'';
+    if(v(d?.body).trim())return{title:v(d.title),author:v(d.author),key:v(d.key),bpm:v(d.bpm),body:v(d.body),ia:true}
+  }catch(e){
+    /* 403 : compte sans accès à l'IA ; 404 : fonction pas installée — dans ces cas, rien à signaler */
+    if(e?.status===429)toast(T('Limite du jour atteinte pour l’IA.'));else if(e?.status!==403&&e?.status!==404)toast(T('L’IA n’a pas pu lire : lecture sur l’appareil.'))
+  }
+  return readLocal(files,say)
 }
 /* écarte seulement les accords qui se chevaucheraient */
 function space(){document.querySelectorAll('.sheet .ln').forEach(l=>{const cs=[...l.querySelectorAll('.c')].filter(c=>c.textContent);cs.forEach(c=>c.style.marginLeft='');let top=null,right=0;cs.forEach(c=>{const r=c.getBoundingClientRect();let x=r.left;if(top!==null&&Math.abs(r.top-top)<5&&x<right){c.style.marginLeft=(right-x)+'px';x=right}top=r.top;right=x+r.width})})}
