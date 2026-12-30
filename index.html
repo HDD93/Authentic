@@ -72,11 +72,14 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 .keys button{text-transform:none;font-size:20px}
 .opts .row{margin:0;justify-content:center}
 .bar button.main{border-bottom-color:var(--chord)}
+/* tablette */
+@media (min-width:700px) and (min-height:600px){#app{max-width:880px}.brand{font-size:30px}.menu svg{max-height:260px}.item>button:first-child{font-size:28px;padding:16px 0}.bar button,.top button{font-size:20px;min-height:52px}}
 </style>
 </head><body>
 <div id="app"></div>
 <div id="toast" role="status" hidden></div>
 <script>
+const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
 const EN={
@@ -325,7 +328,7 @@ song(){
   const set=view.set&&items[view.set],ids=set?set.songs.filter(i=>items[i]):[],i=ids.indexOf(view.id);
   const move=d=>go({...view,id:ids[i+d],t:0});
   const re=()=>{const y=scrollY;render();scrollTo(0,y)};
-  const size=ls.get('size',18),cols=ls.get('cols',1),only=ls.get('only',false),fr=ls.get('fr',false),easy=ls.get('easy',false),capo=ls.get('capo',{})[view.id]||0;
+  const size=ls.get('size',SIZE0),cols=ls.get('cols',1),only=ls.get('only',false),fr=ls.get('fr',false),easy=ls.get('easy',false),capo=ls.get('capo',{})[view.id]||0;
   const fmt=c=>{if(easy)c=simple(c);return fr?french(c):c};
   const setCapo=v=>{const all=ls.get('capo',{});all[view.id]=Math.max(0,Math.min(9,v));ls.set('capo',all);re()};
   const choice=(k,cur,list)=>h('div',{class:'row'},list.map(([t,v])=>{const b=btn(t,()=>{ls.set(k,v);if(k==='size')document.documentElement.style.setProperty('--size',v+'px');re()},cur===v?'main':'');b.setAttribute('aria-pressed',cur===v);return b}));
@@ -418,7 +421,7 @@ function space(){document.querySelectorAll('.sheet .ln').forEach(l=>{const cs=[.
 function render(){$app.replaceChildren(...[screens[view.n]()].flat(Infinity).filter(Boolean));space()}
 addEventListener('resize',space);document.fonts?.ready.then(space);document.fonts?.addEventListener('loadingdone',space);
 document.documentElement.dataset.mode=ls.get('mode','sombre');
-document.documentElement.style.setProperty('--size',ls.get('size',18)+'px');
+document.documentElement.style.setProperty('--size',ls.get('size',SIZE0)+'px');
 document.documentElement.lang=lang();
 render();init();
 </script>
