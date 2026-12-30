@@ -106,7 +106,7 @@ input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=16;
+const VERSION=17;
 const EN={
 'Créer depuis une image':'Create from an image',
 'Lecture de l’image…':'Reading the image…',
@@ -513,6 +513,7 @@ edit(){
       view.pick?h('div',{class:'pal'},h('div',{class:'row'},sug.map(c=>btn(c,()=>setCh(c)))),h('div',{class:'row'},other,btn(T('Placer'),()=>{const v=other.value.trim().replace(/[\[\]]/g,'');if(v)setCh(v)}),view.pick.cur?btn(T('Retirer'),()=>setCh(null)):null)):null]
   }
   return[...head(view.id?T('Modifier le chant'):T('Nouveau chant'),back,btn(T('Enregistrer'),save,'main')),
+    view.id?null:imagePicker(),
     field('title',T('Titre')),field('author',T('Artiste'),{placeholder:T('Nom de l’artiste ou de l’auteur')}),h('div',{class:'row',style:'margin:0'},field('key',T('Tonalité'),{placeholder:'G'}),field('bpm',T('Tempo'),{inputmode:'numeric',placeholder:'72'})),
     h('div',{class:'row'},btn(T('Paroles'),()=>sw('texte'),tab==='texte'?'main':''),btn(T('Accords'),()=>sw('accords'),tab==='accords'?'main':'')),
     ...zone,
@@ -800,16 +801,22 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 setInterval(()=>{if(document.visibilityState==='visible')sync()},60000);
 /* nouveau chant à partir d'une capture d'écran */
 let reading='';
+const canRead=()=>view.n==='songs'||(view.n==='edit'&&!view.id);
 async function fromImage(files){
   if(reading||!files.length)return;
   const say=t=>{reading=t;const e=document.getElementById('reading');if(e)e.textContent=t};
-  say(T('Lecture de l’image…'));if(view.n==='songs')redraw();
+  say(T('Lecture de l’image…'));if(canRead())redraw();
   let d=null;
   try{d=await readImage(files,say)}catch(e){toast(T(e?.say||'Impossible de lire cette image. Réessaie avec une capture plus nette.'))}
   reading='';
-  if(d&&d.body.trim()){
-    if(view.n==='songs'){go({n:'edit',d:{type:'song',title:'',key:'',bpm:'',...d},start:'{}'});toast(T('Vérifie le texte et les accords, puis enregistre.'))}
-  }else{if(d)toast(T('Aucun texte trouvé sur cette image.'));if(view.n==='songs')redraw()}
+  if(d&&d.body.trim()&&canRead()){
+    if(view.n==='edit'){
+      /* depuis « Nouveau » : on complète sans écraser ce qui est déjà écrit */
+      const cur=view.d;for(const k of ['title','author','key','bpm'])if(!cur[k])cur[k]=d[k]||'';
+      cur.body=cur.body.trim()?cur.body.trimEnd()+'\n\n'+d.body:d.body;view.tab='texte';redraw()
+    }else go({n:'edit',d:{type:'song',title:'',key:'',bpm:'',...d},start:'{}'});
+    toast(T('Vérifie le texte et les accords, puis enregistre.'))
+  }else{if(d&&!d.body.trim())toast(T('Aucun texte trouvé sur cette image.'));if(canRead())redraw()}
 }
 function imagePicker(){
   const f=h('input',{id:'img',type:'file',accept:'image/*',multiple:true,hidden:true,onchange:e=>{const a=[...e.target.files];e.target.value='';fromImage(a)}});
