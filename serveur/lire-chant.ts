@@ -52,7 +52,9 @@ Deno.serve(async (req) => {
     },
     body: JSON.stringify({
       model: Deno.env.get('MODELE') || 'claude-haiku-5-5',
-      max_tokens: 8000,
+      // la réflexion du modèle compte dans max_tokens : on la limite et on laisse de la marge
+      max_tokens: 16000,
+      output_config: { effort: 'low' },
       messages: [{
         role: 'user',
         content: [
