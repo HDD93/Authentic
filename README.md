@@ -1,4 +1,4 @@
-# Authentic.
+# Flow.
 
 Carnet de chants avec accords, transposition, capo et setlists. Application web installable, utilisable hors connexion.
 
