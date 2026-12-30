@@ -165,7 +165,7 @@ body.beating #app{margin-top:28px}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=40;
+const VERSION=41;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -566,14 +566,14 @@ song(){
     h('div',{class:'bar'},
       view.keys&&h('div',{class:'opts'},h('div',{class:'keys'},keys.map(k=>{const b=btn(name(k.label),()=>{view.t=k.d;keep({t:k.d,k:s.key||''});re()},(view.t-k.d)%12===0?'main':'');b.setAttribute('aria-pressed',(view.t-k.d)%12===0);return b})),
         h('div',{class:'dim'},s.key?T('Tonalité d’origine : ')+name(s.key):T('Aucune tonalité notée : repère pris sur le premier accord.')),
+        h('div',{class:'row'},btn(T('Capo −'),()=>setCapo(capo-1)),h('span',{'aria-live':'polite'},capo?T('Case ')+capo:T('Sans capo')),btn(T('Capo +'),()=>setCapo(capo+1))),
         view.t&&!s.team?h('div',{class:'row'},btn(T('Garder cette tonalité'),async()=>{if(await put(view.id,{...s,key:s.key?shift(s.key,view.t):'',body:s.body.replace(/\[([^\]]*)\]/g,(m,c)=>'['+shift(c,view.t,flats(view.t))+']')}))keep({t:0});go({...view,t:0})})):null),
       view.opts&&h('div',{class:'opts'},
         choice('size',size,[[T('Normal'),18],[T('Grand'),24],[T('Très grand'),30],[T('Énorme'),38]]),
         choice('cols',cols,[[T('Une page'),1],[T('Double page'),2]]),
         choice('only',only,[[T('Avec accords'),false],[T('Paroles seules'),true]]),
         choice('fr',fr,[['C D E',false],['Do Ré Mi',true],['Nashville',2]]),
-        choice('easy',easy,[[T('Accords complets'),false],[T('Accords simples'),true]]),
-        h('div',{class:'row'},btn(T('Capo −'),()=>setCapo(capo-1)),h('span',{'aria-live':'polite'},capo?T('Case ')+capo:T('Sans capo')),btn(T('Capo +'),()=>setCapo(capo+1)))),
+        choice('easy',easy,[[T('Accords complets'),false],[T('Accords simples'),true]])),
       view.more&&h('div',{class:'opts'},h('div',{class:'more'},
         btn(T('Mode scène'),()=>{view.stage=true;view.more=view.keys=view.opts=false;go(view)}),
         toggle('Flow Tempo',ls.get('beat',false),beatToggle),
