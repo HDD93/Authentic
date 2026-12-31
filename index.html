@@ -167,7 +167,7 @@ body.beating #app{margin-top:28px}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=46;
+const VERSION=47;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -807,6 +807,15 @@ function step(d){const set=view.set&&items[view.set];if(!set)return;const ids=se
 let sx=null,sy=0;
 addEventListener('touchstart',e=>{sx=null;if(view.n!=='song'||e.touches.length!==1||e.target.closest('.bar,dialog'))return;sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
 addEventListener('touchend',e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;sx=null;if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy))step(dx<0?1:-1)},{passive:true});
+/* balayage gauche ou droite = page précédente, sauf là où le geste sert déjà (ligne à supprimer, chant d'une setlist) */
+let bx=null,by;
+addEventListener('touchstart',e=>{bx=null;const t=e.target;
+  if(e.touches.length!==1||view.stage||view.n==='edit'||view.n==='setedit'||(view.n==='song'&&view.set)||t.closest('input,textarea,select,dialog,.bar,.grip,.swipe.on'))return;
+  bx=e.touches[0].clientX;by=e.touches[0].clientY},{passive:true});
+addEventListener('touchcancel',()=>{bx=null},{passive:true});
+addEventListener('touchend',e=>{if(bx===null)return;const dx=e.changedTouches[0].clientX-bx,dy=e.changedTouches[0].clientY-by;bx=null;
+  if(Math.abs(dx)<70||Math.abs(dx)<2*Math.abs(dy)||(dx<0&&e.target.closest('.swipe')))return;
+  [...document.querySelectorAll('.top button')].find(b=>b.textContent===T('← Retour'))?.click()},{passive:true});
 /* pédale Bluetooth : elle envoie des flèches ou Page haut / bas */
 addEventListener('keydown',e=>{if(view.n!=='song'||e.altKey||e.ctrlKey||e.metaKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
   const d={PageDown:1,ArrowDown:1,ArrowRight:1,PageUp:-1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(!d)return;e.preventDefault();
