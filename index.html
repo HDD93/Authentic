@@ -57,7 +57,7 @@ button{border:0;border-bottom:2px solid var(--fg);border-radius:0;font:800 16px 
 input,textarea{border:0;border-bottom:2px solid var(--line);border-radius:0}
 #toast{border-radius:0}
 .item .dim{text-transform:none}
-.item .by{display:inline-block;margin-left:8px;font:400 14px/1.3 'Atkinson Hyperlegible',sans-serif;text-transform:none;color:var(--dim)}
+.item .by{display:inline-block;font:400 14px/1.3 'Atkinson Hyperlegible',sans-serif;text-transform:none;color:var(--dim)}
 /* lecture : les accords flottent au-dessus, les mots restent entiers */
 .sheet .ln .s{position:relative}
 .sheet .ln .c{position:absolute;top:0;left:0;white-space:nowrap}
@@ -620,7 +620,7 @@ const head=(title,back,...r)=>[h('div',{class:'top'},btn(T('← Retour'),back),h
 const menu=()=>go({n:'menu'});
 const item=(label,side,f,...x)=>h('div',{class:'item'},h('button',{type:'button',onclick:f},h('span',null,label),h('span',{class:side==='+'?'dim plus':'dim'},side||'')),x);
 /* titre suivi de l’artiste en petit, pour distinguer les chants qui portent le même titre */
-const named=(x,pre='')=>[pre+x.title,x.author?h('small',{class:'by'},x.author):null].filter(Boolean);
+const named=(x,pre='')=>[pre+x.title,x.author?' ':null,x.author?h('small',{class:'by'},x.author):null].filter(Boolean);
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]|\[[^\]]*\]/g,'').replace(/’/g,"'").toLowerCase();
 const cache=new WeakMap();
 function find(q){const n=norm(q);return Object.entries(items).filter(([,v])=>{if(v.type!=='song'||v.team)return false;let t=cache.get(v);if(!t)cache.set(v,t=norm(v.title+' '+(v.author||'')+' '+v.body));return t.includes(n)}).map(([id,v])=>({id,...v})).sort((a,b)=>a.title.localeCompare(b.title,'fr'))}
