@@ -167,7 +167,7 @@ body.beating #app{margin-top:28px}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=45;
+const VERSION=46;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -488,6 +488,30 @@ function chart(text,file){
   return{type:'song',title:title.slice(0,200),author:meta.author||c.meta.author||'',key:meta.key||c.meta.key||'',bpm:meta.bpm||c.meta.bpm||'',copyright:meta.copyright||'',body:c.body}
 }
 const hash=s=>{let a=0x811c9dc5,b=5381;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c}return(a>>>0).toString(36)+(b>>>0).toString(36)};
+/* un chant du même titre existe déjà : on demande quoi faire */
+const titleKey=s=>norm(s.title).replace(/[^a-z0-9]+/g,' ').trim()||s.title;
+function askDup(old,s,more){
+  return new Promise(ok=>{
+    let answer=['cancel',false];
+    const same=h('input',{type:'checkbox',style:'width:auto;margin-right:8px'});
+    const pick=a=>{answer=[a,same.checked];box.close()};
+    const info=x=>[x.author,x.key].filter(Boolean).join(' · ')||'—';
+    const first=x=>(x.body.split('\n').find(l=>l.replace(/\[[^\]]*\]/g,'').trim()&&!/:\s*$/.test(l))||'').replace(/\[[^\]]*\]/g,'').trim().slice(0,70);
+    const side=(label,x)=>[h('div',{class:'sec'},label),h('p',null,info(x)),h('p',{class:'dim'},first(x))];
+    const box=h('dialog',{class:'addto','aria-label':T('Doublon trouvé'),onclose:()=>{box.remove();ok(answer)}});
+    box.append(h('div',null,
+      h('h2',null,s.title),
+      h('p',null,T('Ce titre existe déjà. Que veux-tu faire ?')),
+      side(T('Dans ton carnet'),old),side(T('Dans le fichier'),s),
+      more?h('label',{style:'display:block;margin:12px 0'},same,T('Faire pareil pour les doublons suivants')):null,
+      btn(T('Remplacer l’ancien'),()=>pick('replace'),'choice'),
+      btn(T('Garder les deux'),()=>pick('both'),'choice'),
+      btn(T('Garder seulement l’ancien'),()=>pick('skip'),'choice'),
+      h('div',{class:'row'},btn(T('Annuler l’import'),()=>box.close()))));
+    $toast.hidden=true;document.body.append(box);box.showModal()
+  })
+}
+Object.assign(EN,{'Doublon trouvé':'Duplicate found','Ce titre existe déjà. Que veux-tu faire ?':'This title already exists. What do you want to do?','Dans ton carnet':'In your library','Dans le fichier':'In the file','Faire pareil pour les doublons suivants':'Do the same for the next duplicates','Remplacer l’ancien':'Replace the old one','Garder les deux':'Keep both','Garder seulement l’ancien':'Keep only the old one','Annuler l’import':'Cancel import','Import annulé.':'Import cancelled.',' ajouté(s)':' added',' remplacé(s)':' replaced',' ignoré(s)':' skipped',' déjà présent(s)':' already there'});
 async function importFiles(files){
   if(!ready||busy){toast(T('Patiente un instant.'));return}
   toast(T('Lecture des fichiers…'),true);
@@ -501,16 +525,41 @@ async function importFiles(files){
     for(const part of decode(bytes).split(/^\s*\{(?:new_song|ns)\}\s*$/im)){
       const s=chart(part,name);if(!s)continue;
       if(have.has(s.title+'\n'+s.body)){same++;continue}
-      have.add(s.title+'\n'+s.body);found['os-'+hash(s.title+'\n'+s.body)]=s}
+      have.add(s.title+'\n'+s.body);found[hash(s.title+'\n'+s.body)]=s}
   };
   for(const f of files){
     if(/\.json$/i.test(f.name)){await importer(await f.text());continue}
     await take(f.name,new Uint8Array(await f.arrayBuffer()),0)
   }
-  const n=Object.keys(found).length;
-  if(n){await importer(JSON.stringify(found));render()}
-  else if(same)toast(T('Ces chants sont déjà dans ton carnet.'));
-  else if(skipped)toast(T('Aucun chant lisible. Exporte en ChordPro, OnSong ou texte.'))
+  const list=Object.values(found);
+  if(!list.length){
+    if(same)toast(T('Ces chants sont déjà dans ton carnet.'));
+    else if(skipped)toast(T('Aucun chant lisible. Exporte en ChordPro, OnSong ou texte.'));
+    return}
+  /* 1) toutes les questions, 2) seulement ensuite on enregistre : annuler ne change rien */
+  const known=new Map();for(const x of all('song'))if(!x.team&&!known.has(titleKey(x)))known.set(titleKey(x),x.id);
+  const add={},rep={};let rule='',ignored=0;
+  const isDup=(s,seen)=>{const k=titleKey(s),d=seen.has(k);seen.add(k);return d};
+  const seen=new Set(known.keys());let left=list.filter(s=>isDup(s,seen)).length;
+  for(const s of list){
+    const k=titleKey(s),id=known.get(k);
+    let choice='both';
+    if(id){
+      left--;choice=rule;
+      if(!choice){const[a,every]=await askDup(add[id]||rep[id]||items[id],s,left>0);if(a==='cancel'){toast(T('Import annulé.'));return}choice=a;if(every)rule=a}
+    }
+    if(choice==='skip'){ignored++;continue}
+    if(choice==='replace'){
+      const old=add[id]||rep[id]||items[id],v={...old,...s};
+      for(const f of['author','key','bpm','copyright'])if(!s[f])v[f]=old[f]||'';
+      delete v.id;(add[id]?add:rep)[id]=v;continue}
+    let nid='os-'+hash(s.title+'\n'+s.body);if(raw[nid]||items[nid]||add[nid])nid=newId();
+    add[nid]=s;if(!id)known.set(k,nid)
+  }
+  let replaced=0;for(const[id,v]of Object.entries(rep))if(await put(id,v))replaced++;
+  const ids=Object.keys(add);if(ids.length)await importer(JSON.stringify(add));
+  const added=ids.filter(id=>items[id]).length;render();
+  if(added===ids.length&&replaced===Object.keys(rep).length)toast([added||(!replaced&&!ignored)?added+T(' ajouté(s)'):'',replaced?replaced+T(' remplacé(s)'):'',ignored?ignored+T(' ignoré(s)'):'',same?same+T(' déjà présent(s)'):''].filter(Boolean).join(', ')+'.')
 }
 Object.assign(EN,{'Lecture des fichiers…':'Reading the files…','Ces chants sont déjà dans ton carnet.':'These songs are already in your library.','Aucun chant lisible. Exporte en ChordPro, OnSong ou texte.':'No readable song. Export as ChordPro, OnSong or text.','Choisir des fichiers':'Choose files','OnSong, ChordPro, texte, .zip ou sauvegarde Flow. Tu peux en choisir plusieurs.':'OnSong, ChordPro, text, .zip or Flow backup. You can pick several.'});
 const newId=()=>'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
