@@ -163,6 +163,13 @@ h1.section{color:var(--chord)}
 #beat path{fill:none;stroke:var(--chord)}
 body.beating #app{margin-top:28px}
 #padchip{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:4;background:var(--fg);color:var(--bg);border:0;white-space:pre}
+/* accueil : tout tient sur un écran, et « Flow. » reste en haut même si la page glisse */
+body:has(.menu) #app{padding-bottom:12px}
+.menu{min-height:calc(100vh - 24px - 2 * env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));min-height:calc(100dvh - 24px - 2 * env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+.menu .brand{position:sticky;top:env(safe-area-inset-top,0px);z-index:3;background:var(--bg)}
+.menu svg{height:min(22vh,190px);height:min(22dvh,190px)}
+@media (max-height:520px){.menu{gap:4px}.menu svg{height:18dvh}.menu button{padding:4px 0}}
+@media (min-width:700px) and (min-height:600px){.menu svg{height:min(22dvh,260px)}}
 </style>
 </head><body>
 <div id="app"></div>
@@ -171,7 +178,7 @@ body.beating #app{margin-top:28px}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=51;
+const VERSION=52;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
