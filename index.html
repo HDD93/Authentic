@@ -174,6 +174,7 @@ body{overscroll-behavior-y:contain}
 #splash{position:fixed;left:0;right:0;height:28px;overflow:hidden;color:var(--chord);pointer-events:none;z-index:6}
 #splash svg{display:block}
 #pull{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:7;background:var(--chord);color:var(--bg);font-weight:700;padding:6px 14px;border-radius:20px;white-space:nowrap;pointer-events:none}
+.row a.wa{display:inline-flex;align-items:center;min-height:42px;padding:8px 14px;background:var(--chord);color:var(--bg);font:800 16px Anybody,sans-serif;font-stretch:75%;text-transform:uppercase;text-decoration:none}
 </style>
 </head><body>
 <div id="app"></div>
@@ -182,7 +183,7 @@ body{overscroll-behavior-y:contain}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=53;
+const VERSION=54;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -1013,11 +1014,12 @@ async function removeSet(id){
   if(p){if(p.mine){if(TEAM.ready())TEAM.remove(p.code).catch(()=>{})}else for(const x of all('song'))if(x.team===p.code)await del(x.id)}
   return true
 }
-async function sendCode(s){
-  const text=T('Setlist Flow. « ')+s.name+T(' » : dans Flow., ouvre Setlists et entre le code ')+showCode(s.partage.code);
-  if(navigator.share){try{await navigator.share({text});return}catch(e){if(e.name==='AbortError')return}}
-  try{await navigator.clipboard.writeText(text);toast(T('Message copié. Colle-le dans ton groupe.'))}catch(e){toast(T('Code : ')+showCode(s.partage.code))}
+/* WhatsApp s'ouvre avec le message tout prêt : le lien vers Flow. et le code à taper */
+function waLink(s){
+  const text=[T('Setlist Flow. « ')+s.name+' »','',T('1. Ouvre Flow. : ')+'https://hdd93.github.io/Flow/?rejoindre',T('2. Va dans Setlists, tape le code et touche Rejoindre : ')+showCode(s.partage.code),'',T('Flow. est déjà sur ton téléphone ? Ouvre-la depuis l’écran d’accueil.')].join('\n');
+  return h('a',{class:'wa',href:'https://wa.me/?text='+encodeURIComponent(text),target:'_blank',rel:'noopener'},T('Partager sur WhatsApp'))
 }
+Object.assign(EN,{'1. Ouvre Flow. : ':'1. Open Flow.: ','2. Va dans Setlists, tape le code et touche Rejoindre : ':'2. Go to Setlists, type the code and tap Join: ','Flow. est déjà sur ton téléphone ? Ouvre-la depuis l’écran d’accueil.':'Flow. already on your phone? Open it from the home screen.','Partager sur WhatsApp':'Share on WhatsApp'});
 async function copyCode(code){
   try{await navigator.clipboard.writeText(showCode(code));toast(T('Code copié.'))}catch(e){toast(T('Code : ')+showCode(code))}
 }
@@ -1025,7 +1027,7 @@ function teamPanel(s){
   if(member(s))return[];
   const code=s.partage?.code;
   return[h('div',{class:'sec'},T('Partager avec l’équipe')),
-    code?[h('div',{class:'code'},showCode(code)),h('div',{class:'row'},btn(T('Envoyer le code'),()=>sendCode(s),'main'),btn(T('Copier le code'),()=>copyCode(code)),btn(T('Mettre à jour'),()=>publish(view.id))),h('p',{class:'dim'},T('Après un changement, touche « Mettre à jour ». L’équipe reçoit la nouvelle version.'))]
+    code?[h('div',{class:'code'},showCode(code)),h('div',{class:'row'},waLink(s),btn(T('Copier le code'),()=>copyCode(code)),btn(T('Mettre à jour'),()=>publish(view.id))),h('p',{class:'dim'},T('Après un changement, touche « Mettre à jour ». L’équipe reçoit la nouvelle version.'))]
       :[h('div',{class:'row'},btn(T('Créer un code'),()=>publish(view.id),'main')),h('p',{class:'dim'},T('L’équipe tape ce code et reçoit les chants avec tes tonalités. Ne partage que des paroles que tu as le droit de partager.'))]]
 }
 function joinPanel(){
@@ -1500,6 +1502,8 @@ addEventListener('resize',space);document.fonts?.ready.then(space);document.font
 document.documentElement.dataset.mode=ls.get('mode','sombre');
 document.documentElement.style.setProperty('--size',ls.get('size',SIZE0)+'px');
 document.documentElement.lang=lang();
+/* lien reçu par l'équipe (?rejoindre) : on ouvre directement la case du code */
+if(new URLSearchParams(location.search).has('rejoindre')){view={n:'sets'};history.replaceState(null,'',location.pathname);setTimeout(()=>document.getElementById('code')?.scrollIntoView({block:'center'}),600)}
 render();init();
 intro().then(splash);
 </script>
