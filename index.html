@@ -171,7 +171,7 @@ body.beating #app{margin-top:28px}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=50;
+const VERSION=51;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -1389,7 +1389,7 @@ function brand(cls){
   wave.innerHTML='<svg viewBox="0 0 '+w+' 16"><path d="'+waveD(w,0)+'" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   return h('div',{class:'brand '+cls,role:'img','aria-label':'Flow.'},h('div',{class:'letters'},h('b',null,'F'),h('b',{class:'word'},'low'),h('em',null,'.')),wave)
 }
-/* ouverture : un F apparaît, « low. » s'écrit à sa suite, puis le logo rejoint le coin de l'accueil */
+/* ouverture : Flow. apparaît, la vague ondule, puis le logo rejoint le coin de l'accueil */
 async function intro(){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const mark=brand('');mark.style.visibility='hidden';
@@ -1398,8 +1398,6 @@ async function intro(){
   const ease='cubic-bezier(.32,.72,0,1)';
   await Promise.race([document.fonts?.load('italic 900 40px Anybody'),wait(500)]).catch(()=>{});
   if(!box.isConnected)return;
-  /* d'abord le F seul : « low » et le point attendent, repliés */
-  const tail=[mark.querySelector('.word'),mark.querySelector('em')].map(el=>{const w=el.getBoundingClientRect().width;el.style.overflow='clip';el.style.width='0px';return[el,w]});
   mark.style.visibility='';
   mark.animate([{opacity:0,transform:'scale(.94)'},{opacity:1,transform:'none'}],{duration:700,easing:ease});
   /* la vague avance de deux périodes puis se pose dans sa forme du logo */
@@ -1410,15 +1408,9 @@ async function intro(){
     if(t<1&&box.isConnected)requestAnimationFrame(roll)
   };
   requestAnimationFrame(roll);
-  await wait(800);
+  await wait(1250);
   if(!box.isConnected)return;
-  /* puis le mot s'écrit de gauche à droite, le point en dernier */
-  /* le découpage s'enlève dès qu'un morceau est écrit, sinon le bord penché du « w » reste rogné */
-  const write=([el,w],duration,delay)=>{const a=el.animate([{width:'0px'},{width:w+'px'}],{duration,delay,easing:'cubic-bezier(.45,0,.35,1)',fill:'forwards'});a.onfinish=()=>{el.style.width=el.style.overflow='';a.cancel()}};
-  write(tail[0],850,0);write(tail[1],200,850);
-  await wait(1100);
-  if(!box.isConnected)return;
-  await wait(450);
+  await wait(300);
   if(!box.isConnected)return;
   const to=document.querySelector('.menu .brand');
   if(to){const a=mark.getBoundingClientRect(),b=to.getBoundingClientRect();to.style.visibility='hidden';
