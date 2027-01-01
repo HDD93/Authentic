@@ -175,6 +175,10 @@ body{overscroll-behavior-y:contain}
 #splash svg{display:block}
 #pull{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:7;background:var(--chord);color:var(--bg);font-weight:700;padding:6px 14px;border-radius:20px;white-space:nowrap;pointer-events:none}
 .row a.wa{display:inline-flex;align-items:center;min-height:42px;padding:8px 14px;background:var(--chord);color:var(--bg);font:800 16px Anybody,sans-serif;font-stretch:75%;text-transform:uppercase;text-decoration:none}
+.hold .ch{display:inline-block;padding:6px;margin:-6px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.hold{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.hold .ch.moving{opacity:.3}
+button.undo{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:7;background:var(--fg);color:var(--bg)}
 </style>
 </head><body>
 <div id="app"></div>
@@ -183,7 +187,7 @@ body{overscroll-behavior-y:contain}
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=54;
+const VERSION=55;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -601,14 +605,14 @@ const NASH=['1','b2','2','b3','3','4','#4','5','b6','6','b7','7'];
 const nashville=(c,one)=>c.split('/').map(part=>{const m=part.match(/^([A-G][#b]?)(.*)$/),n=m?num(m[1]):-1;return n<0?part:NASH[(n-one+12)%12]+m[2].replace(/\d/g,d=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[d])}).join('/');
 const french=c=>/^[A-G]/.test(c)?c.replace(/(^|\/)([A-G])/g,(m,p,r)=>p+FR[r]):c;
 const simple=c=>{const m=c.match(/^([A-G][#b]?)(m(?!aj))?/);return m&&CH.test(c.replace('°',''))?m[1]+(m[2]||''):c};
-function lines(body,n,onTap,fmt=c=>c,flat){
+function lines(body,n,onTap,fmt=c=>c,flat,drag){
   return body.split('\n').map((l,li)=>{
     const s=secName(l);if(s!=null)return h('div',{class:'sec'},s);
     const p=parse(l);if(!l.trim())return h('div',{class:'ln'});
     const has=onTap||p.chords.length;
     return h('div',{class:p.text.trim()?'ln':'ln only','data-li':li},words(p.text,p.chords).map(w=>h('span',{class:'w'},w.map(y=>{
-      const k=[has?h('span',{class:'c'},onTap?y.ch.map(c=>h('span',{class:'ch'},c)):y.ch.map(c=>fmt(shift(c,n,flat))).join(' ')):null,h('span',null,y.t||' ')];
-      return onTap?h('button',{type:'button',class:'s','data-at':y.at,'data-n':y.t.length,'aria-label':T('Accord sur ')+y.t,onclick:()=>onTap(li,y.at,y.ch[0])},k):h('span',{class:'s'},k)}))))
+      const k=[has?h('span',{class:'c'},onTap?y.ch.map(c=>h('span',{class:'ch'},c)):drag?y.ch.map((c,j)=>[j?' ':null,h('span',{class:'ch'},fmt(shift(c,n,flat)))]).flat():y.ch.map(c=>fmt(shift(c,n,flat))).join(' ')):null,h('span',null,y.t||' ')];
+      return onTap?h('button',{type:'button',class:'s','data-at':y.at,'data-n':y.t.length,'aria-label':T('Accord sur ')+y.t,onclick:()=>onTap(li,y.at,y.ch[0])},k):h('span',{class:'s','data-at':drag?y.at:null,'data-n':drag?y.t.length:null},k)}))))
   })
 }
 /* import : métadonnées et accords écrits au-dessus des paroles */
@@ -695,7 +699,9 @@ song(){
   }
   return[...head(s.title,()=>go(set?{n:'set',id:view.set}:{n:'songs'}),s.team?null:btn(T('Modifier'),()=>go({n:'edit',id:view.id}))),
     h('div',{class:'dim'},[s.author,s.key&&T('Ton ')+(fr===true?french(shift(s.key,view.t)):shift(s.key,view.t)),capo&&'Capo '+capo+(s.key?T(' (formes de ')+(fr===true?french(shift(s.key,view.t-capo)):shift(s.key,view.t-capo))+')':''),s.bpm&&s.bpm+' bpm',view.t&&T('transposé de ')+(view.t>0?'+':'')+view.t,fr===2&&'Nashville : 1 = '+(/b/.test(shape)||shape==='F'?FL:SH)[(one+capo)%12]].filter(Boolean).join(' · ')),
-    h('div',{class:'sheet'+(cols===2?' two':'')+(only?' words':'')},lines(s.body,view.t-capo,null,fmt,view.t-capo?flats(view.t-capo):undefined)),
+    chordSheet(s,h('div',{class:'sheet'+(cols===2?' two':'')+(only?' words':'')},lines(s.body,view.t-capo,null,fmt,view.t-capo?flats(view.t-capo):undefined,!s.team))),
+    !s.team&&!only&&s.body.includes('[')?h('p',{class:'dim'},T('Un accord mal placé ? Reste appuyé dessus, puis glisse-le.')):null,
+    view.undo&&view.undo.id===view.id?h('button',{type:'button',class:'undo',onclick:async()=>{const u=view.undo;view.undo=null;if(await put(u.id,{...items[u.id],body:u.body}))re()}},T('↶ Annuler le déplacement')):null,
     h('p',{class:'dim'},s.copyright||''),
     h('div',{class:'bar'},
       view.keys&&h('div',{class:'opts'},h('div',{class:'keys'},keys.map(k=>{const b=btn(name(k.label),()=>{view.t=k.d;keep({t:k.d,k:s.key||''});re()},(view.t-k.d)%12===0?'main':'');b.setAttribute('aria-pressed',(view.t-k.d)%12===0);return b})),
@@ -1065,14 +1071,28 @@ function addTo(id){
 }
 Object.assign(EN,{'Ajouter à une setlist':'Add to a setlist','Ajouté à « ':'Added to “',' ».':'”.','Touche « Mettre à jour » dans la setlist pour l’équipe.':'Tap “Update” in the setlist for your team.','Nom de la nouvelle setlist':'Name of the new setlist','Ajouter à une liste existante':'Add to an existing list','Créer une liste avec ce chant':'Create a list with this song','Créer':'Create','+ Setlist':'+ Setlist'});
 /* déplacer un accord en le glissant, à la lettre près */
-function dragChords(zone,d,done){
-  let dragged=false;
+/* dans le chant ouvert : appui long sur un accord, puis on le glisse ; c'est enregistré tout de suite */
+function chordSheet(s,zone){
+  if(s.team)return zone;
+  const id=view.id,d={body:s.body};zone.classList.add('hold');
+  return dragChords(zone,d,async()=>{
+    if(d.body===s.body)return;
+    view.undo={id,body:s.body};
+    if(await put(id,{...items[id],body:d.body})){const y=scrollY;render();scrollTo(0,y)}
+  },350)
+}
+function dragChords(zone,d,done,hold){
+  let dragged=false,armed=false;
+  /* tant qu'un accord est « pris », la page ne défile pas et le geste ne change pas de page */
+  zone.addEventListener('touchmove',e=>{if(armed)e.preventDefault()},{passive:false});
+  zone.addEventListener('touchend',e=>{if(armed){armed=false;e.stopPropagation()}});
+  zone.addEventListener('contextmenu',e=>{if(e.target.closest('.ch'))e.preventDefault()});
   zone.addEventListener('click',e=>{if(dragged){dragged=false;e.stopPropagation();e.preventDefault()}},true);
   zone.onpointerdown=e=>{
     dragged=false;const chip=e.target.closest('.ch');if(!chip||e.button)return;
     const line=chip.closest('.ln'),from=+line.dataset.li,k=[...line.querySelectorAll('.ch')].indexOf(chip),x0=e.clientX,y0=e.clientY;
     const caret=h('div',{class:'caret','aria-hidden':'true'},h('span',null,chip.textContent));
-    let on=false,to=null,px=x0,py=y0,raf=0;
+    let on=false,to=null,px=x0,py=y0,raf=0,wait=0;armed=false;
     /* la lettre la plus proche du doigt, sur la ligne qu'il survole */
     const aim=()=>{
       let score=Infinity;const range=document.createRange();
@@ -1089,10 +1109,13 @@ function dragChords(zone,d,done){
     };
     const tick=()=>{const up=py<70,down=py>innerHeight-90;if(up||down){scrollBy(0,up?-8:8);aim()}raf=requestAnimationFrame(tick)};
     const move=ev=>{px=ev.clientX;py=ev.clientY;
-      if(!on){if(Math.hypot(px-x0,py-y0)<6)return;on=dragged=true;chip.classList.add('moving');document.body.append(caret);raf=requestAnimationFrame(tick)}
+      if(wait){if(Math.hypot(px-x0,py-y0)>8)stop();return}
+      if(!on){if(Math.hypot(px-x0,py-y0)<6)return;lift()}
       ev.preventDefault();aim()};
+    const lift=()=>{on=dragged=true;chip.classList.add('moving');document.body.append(caret);raf=requestAnimationFrame(tick)};
+    const stop=()=>{clearTimeout(wait);wait=0;removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end)};
     const end=ev=>{
-      removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);
+      stop();
       cancelAnimationFrame(raf);caret.remove();chip.classList.remove('moving');
       if(!on||!to||ev.type==='pointercancel')return;
       const a=d.body.split('\n'),p=parse(a[from]),[moved]=p.chords.splice(k,1);if(!moved)return;
@@ -1100,9 +1123,11 @@ function dragChords(zone,d,done){
       d.body=a.join('\n');done()
     };
     addEventListener('pointermove',move,{passive:false});addEventListener('pointerup',end);addEventListener('pointercancel',end)
+    if(hold)wait=setTimeout(()=>{wait=0;armed=true;navigator.vibrate?.(15);lift()},hold)
   };
   return zone
 }
+Object.assign(EN,{'Un accord mal placé ? Reste appuyé dessus, puis glisse-le.':'A chord in the wrong place? Press and hold it, then drag.','↶ Annuler le déplacement':'↶ Undo the move'});
 Object.assign(EN,{'Touche une syllabe pour y placer un accord. Glisse un accord pour le déplacer.':'Tap a syllable to place a chord. Drag a chord to move it.'});
 /* envoyer et recevoir une setlist */
 function shareSet(id,words){
