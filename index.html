@@ -187,7 +187,7 @@ button.undo{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bot
 const SIZE0=Math.min(screen.width,screen.height)>=700?24:18; /* texte plus grand sur tablette */
 const $app=document.getElementById('app'),$toast=document.getElementById('toast');
 /* langue de l'interface (les chants ne sont pas traduits) */
-const VERSION=56;
+const VERSION=57;
 const EN={
 'Lecture par l’IA…':'Reading with AI…',
 'Lu par l’IA. Vérifie, puis enregistre.':'Read by AI. Check, then save.',
@@ -769,7 +769,7 @@ set(){
   return[...head(s.name,()=>go({n:'sets'}),member(s)?null:btn(T('Modifier'),()=>go({n:'setedit',id:view.id}))),
     member(s)?[h('p',{class:'dim'},T('Setlist d’équipe · code ')+showCode(s.partage.code)),h('div',{class:'row'},btn(T('Actualiser'),()=>join(s.partage.code)))]:null,
     ids.length?h('div',{class:'row'},btn(T('Mode scène'),()=>go({n:'song',id:ids[0],set:view.id,t:0,stage:true}),'main')):null,
-    ids.length>1&&!member(s)?h('p',{class:'dim'},T('Glisse ≡ pour changer l’ordre.')):null,setRows(s),ids.length?null:h('p',{class:'dim'},T('Setlist vide. Touche « Modifier » pour ajouter des chants.')),
+    ids.length>1&&!member(s)?h('p',{class:'dim'},T('Glisse ≡ pour changer l’ordre.')):null,ids.length&&!member(s)?h('p',{class:'dim'},T('Glisse un chant vers la gauche pour le retirer.')):null,setRows(s),ids.length?null:h('p',{class:'dim'},T('Setlist vide. Touche « Modifier » pour ajouter des chants.')),
     teamPanel(s),
     ids.length&&!member(s)?[h('div',{class:'sec'},T('Envoyer en fichier')),h('div',{class:'row'},btn(T('Titres seulement'),()=>shareSet(view.id,false)),btn(T('Avec les paroles'),()=>shareSet(view.id,true))),h('p',{class:'dim'},T('N’envoie des paroles que si tu en as le droit.'))]:null,
     h('div',{class:'row',style:'margin-top:28px'},
@@ -1128,6 +1128,7 @@ function dragChords(zone,d,done,hold){
   return zone
 }
 Object.assign(EN,{'Un accord mal placé ? Reste appuyé dessus, puis glisse-le.':'A chord in the wrong place? Press and hold it, then drag.','↶ Annuler le déplacement':'↶ Undo the move'});
+Object.assign(EN,{'Chant retiré de la setlist.':'Song removed from the setlist.','Glisse un chant vers la gauche pour le retirer.':'Swipe a song left to remove it.','Retirer':'Remove'});
 Object.assign(EN,{'Touche une syllabe pour y placer un accord. Glisse un accord pour le déplacer.':'Tap a syllable to place a chord. Drag a chord to move it.'});
 /* envoyer et recevoir une setlist */
 function shareSet(id,words){
@@ -1172,19 +1173,22 @@ function setRows(s){
   box.append(...ids.map((i,n)=>{
     const grip=h('button',{type:'button',class:'grip','aria-label':T('Déplacer')+' '+items[i].title},'≡');
     const row=item(named(items[i],(n+1)+'. '),items[i].key,()=>go({n:'song',id:i,set:view.id,t:0}));
-    row.dataset.id=i;if(!member(s))row.append(grip);
+    if(!member(s))row.append(grip);row.dataset.id=i;
     /* on déplace les voisines, pas la ligne tenue, pour ne pas perdre le doigt */
-    const up=()=>row.previousElementSibling&&(row.after(row.previousElementSibling),true),down=()=>row.nextElementSibling&&(row.before(row.nextElementSibling),true);
+    const line=()=>row.closest('.swipe')||row;
+    const up=()=>line().previousElementSibling&&(line().after(line().previousElementSibling),true),down=()=>line().nextElementSibling&&(line().before(line().nextElementSibling),true);
     grip.onpointerdown=e=>{
       if(e.button)return;e.preventDefault();row.classList.add('drag');let moved=false;
       const move=ev=>{const y=ev.clientY;let p,q;
-        while((p=row.previousElementSibling)&&y<p.getBoundingClientRect().top+p.offsetHeight/2){up();moved=true}
-        while((q=row.nextElementSibling)&&y>q.getBoundingClientRect().top+q.offsetHeight/2){down();moved=true}
+        while((p=line().previousElementSibling)&&y<p.getBoundingClientRect().top+p.offsetHeight/2){up();moved=true}
+        while((q=line().nextElementSibling)&&y>q.getBoundingClientRect().top+q.offsetHeight/2){down();moved=true}
         if(y<70)scrollBy(0,-12);else if(y>innerHeight-70)scrollBy(0,12)};
       const end=()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);row.classList.remove('drag');if(moved)store()};
       addEventListener('pointermove',move);addEventListener('pointerup',end);addEventListener('pointercancel',end)};
-    grip.onkeydown=e=>{const d=e.key==='ArrowUp'?up:e.key==='ArrowDown'?down:null;if(!d)return;e.preventDefault();if(d())store([...box.children].indexOf(row))};
-    return row}));
+    grip.onkeydown=e=>{const d=e.key==='ArrowUp'?up:e.key==='ArrowDown'?down:null;if(!d)return;e.preventDefault();if(d())store([...box.children].indexOf(line()))};
+    if(member(s))return row;
+    const wrap=swipeRow(row,[[T('Retirer'),async()=>{const set=items[view.id],y=scrollY;if(await put(view.id,{...set,songs:set.songs.filter(x=>x!==i)})){render();scrollTo(0,y);toast(T('Chant retiré de la setlist.'))}}]]);
+    wrap.dataset.id=i;return wrap}));
   return box
 }
 /* glisser une ligne vers la gauche découvre ses actions */
@@ -1198,7 +1202,7 @@ function swipeRow(row,actions){
   const move=x=>row.style.marginRight=x?-x+'px':'';
   const close=()=>{open=false;box.classList.remove('on');move(0);for(const b of acts.children){b.textContent=b.dataset.label;b.reset()}};
   const show=()=>{if(shut&&shut!==close)shut();shut=close;open=true;box.classList.add('on');move(-acts.offsetWidth)};
-  row.onpointerdown=e=>{swiped=false;if(e.button)return;x0=e.clientX;y0=e.clientY;from=open?-acts.offsetWidth:0;drag=false};
+  row.onpointerdown=e=>{swiped=false;if(e.button||e.target.closest('.grip'))return;x0=e.clientX;y0=e.clientY;from=open?-acts.offsetWidth:0;drag=false};
   row.onpointermove=e=>{if(drag===null)return;const dx=e.clientX-x0,dy=e.clientY-y0;
     if(!drag){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){drag=null;return}if(Math.abs(dx)<10||Math.abs(dx)<Math.abs(dy))return;
       drag=true;box.classList.add('on','moving');try{row.setPointerCapture(e.pointerId)}catch(_){}}
